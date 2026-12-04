@@ -73,8 +73,9 @@ import { DTDCExportDialog } from "@/components/DTDCExportDialog";
 import { ShippingExportDialog } from "@/components/ShippingExportDialog";
 import { ShippingRatesPanel } from "@/components/ShippingSettingsDialog";
 import { WeightInput } from "@/components/WeightInput";
+import { TrackingLink } from "@/components/TrackingLink";
 import { getShippingConfig, calculateShippingCharge } from "@/lib/shipping";
-import { dtdcTrackingUrl } from "@/lib/dtdc";
+import { COURIERS, trackingUrlFor } from "@/lib/couriers";
 import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable } from "@/lib/data/types";
 
 // --- CONSTANTS ---
@@ -884,6 +885,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rtoInput, setRtoInput] = useState<Record<string, string>>({});
   const [trackingInputs, setTrackingInputs] = useState<Record<string, string>>({});
+  const [courierSelections, setCourierSelections] = useState<Record<string, string>>({});
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState<Set<string>>(new Set());
   const [cancelDialogOrder, setCancelDialogOrder] = useState<string | null>(null);
@@ -1152,6 +1154,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
     const rawTracking = trackingInputs[orderId];
     if (!rawTracking?.trim()) return;
     const trackingNum = rawTracking.trim();
+    const courier = courierSelections[orderId] || "DTDC";
 
     // Reserve a blank tab synchronously so browsers don't popup-block the
     // later window.open (after the await, user-gesture context is lost).
@@ -1164,7 +1167,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           trackingNumber: trackingNum,
-          courierPartner: "DTDC",
+          courierPartner: courier,
         }),
       });
       const result = await res.json();
@@ -1188,7 +1191,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
         };
 
         const zwspTracking = trackingNum.split("").join("\u200B");
-        const trackingLink = dtdcTrackingUrl(trackingNum);
+        const trackingLink = trackingUrlFor(courier, trackingNum) ?? "";
 
         const message = `Hi ${firstName}! ${E.pkg}
 
@@ -1691,9 +1694,33 @@ Thank you! ${E.heart}
                               <Package className="h-4 w-4" />
                               Assign Tracking Number
                             </p>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Select
+                                value={courierSelections[order.id] || "DTDC"}
+                                onValueChange={(v) =>
+                                  setCourierSelections((prev) => ({
+                                    ...prev,
+                                    [order.id]: v || "DTDC",
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="h-9 w-32 bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                                  {COURIERS.map((courier) => (
+                                    <SelectItem
+                                      key={courier.id}
+                                      value={courier.id}
+                                      className="focus:bg-zinc-800 focus:text-zinc-100"
+                                    >
+                                      {courier.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
                               <Input
-                                placeholder="Enter DTDC tracking number"
+                                placeholder={`Enter ${(courierSelections[order.id] || "DTDC").toLowerCase()} tracking number`}
                                 value={trackingInputs[order.id] || ""}
                                 onChange={(e) =>
                                   setTrackingInputs((prev) => ({
@@ -1916,14 +1943,11 @@ Thank you! ${E.heart}
                                 Tracking #
                               </span>
                               {order.trackingNumber ? (
-                                <a
-                                  href={dtdcTrackingUrl(order.trackingNumber)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                                <TrackingLink
+                                  courierPartner={order.courierPartner}
+                                  trackingNumber={order.trackingNumber}
                                   className="font-medium text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-600"
-                                >
-                                  {order.trackingNumber}
-                                </a>
+                                />
                               ) : (
                                 <span className="font-medium text-zinc-300">
                                   -

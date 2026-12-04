@@ -7,7 +7,7 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const { trackingNumber } = await request.json();
+    const { trackingNumber, courierPartner = "DTDC" } = await request.json();
 
     if (typeof trackingNumber !== "string") {
       return NextResponse.json(
@@ -16,7 +16,7 @@ export async function PUT(
       );
     }
 
-    await data.updateInfluencerTrackingNumber(id, trackingNumber);
+    await data.updateInfluencerTrackingNumber(id, trackingNumber, courierPartner);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Update influencer tracking number error:", error);

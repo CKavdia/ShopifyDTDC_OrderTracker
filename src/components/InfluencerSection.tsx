@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { InfluencerShipment, Product, DeliveryStatus } from "@/lib/data/types";
-import { dtdcTrackingUrl } from "@/lib/dtdc";
+import { COURIERS } from "@/lib/couriers";
+import { TrackingLink } from "./TrackingLink";
 import { TrackingTimeline } from "./TrackingTimeline";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -172,6 +173,7 @@ export function InfluencerSection() {
   const [showCompleted, setShowCompleted] = useState(false);
   const [editingTrackingId, setEditingTrackingId] = useState<string | null>(null);
   const [editTrackingValue, setEditTrackingValue] = useState("");
+  const [editCourierValue, setEditCourierValue] = useState("DTDC");
   const [savingTracking, setSavingTracking] = useState(false);
 
   // Refs for auto-focus
@@ -483,12 +485,16 @@ export function InfluencerSection() {
       const res = await fetch(`/api/influencer/${shipmentId}/tracking`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackingNumber: editTrackingValue.trim() }),
+        body: JSON.stringify({
+          trackingNumber: editTrackingValue.trim(),
+          courierPartner: editCourierValue,
+        }),
       });
       const data = await res.json();
       if (data.success) {
         setEditingTrackingId(null);
         setEditTrackingValue("");
+        setEditCourierValue("DTDC");
         fetchShipments();
       } else {
         setMessage({ type: "error", text: data.error || "Failed to save tracking" });
@@ -768,6 +774,25 @@ export function InfluencerSection() {
                                   {editingTrackingId === shipment.id ? (
                                     <div className="flex items-center gap-1.5">
                                       <Package className="h-3 w-3 text-zinc-500" />
+                                      <Select
+                                        value={editCourierValue}
+                                        onValueChange={(v) => setEditCourierValue(v || "DTDC")}
+                                      >
+                                        <SelectTrigger size="sm" className="h-7 w-28 text-xs bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                                          {COURIERS.map((courier) => (
+                                            <SelectItem
+                                              key={courier.id}
+                                              value={courier.id}
+                                              className="text-xs focus:bg-zinc-800 focus:text-zinc-100"
+                                            >
+                                              {courier.name}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
                                       <Input
                                         value={editTrackingValue}
                                         onChange={(e) => setEditTrackingValue(e.target.value)}
@@ -804,6 +829,7 @@ export function InfluencerSection() {
                                           e.stopPropagation();
                                           setEditingTrackingId(null);
                                           setEditTrackingValue("");
+                                          setEditCourierValue("DTDC");
                                         }}
                                       >
                                         <X className="h-3 w-3" />
@@ -812,15 +838,13 @@ export function InfluencerSection() {
                                   ) : shipment.trackingNumber ? (
                                     <div className="flex items-center gap-1">
                                       <Package className="h-3 w-3 text-zinc-500" />
-                                      <a
-                                        href={dtdcTrackingUrl(shipment.trackingNumber)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="font-medium text-zinc-200 hover:text-white underline underline-offset-2 decoration-zinc-600"
-                                      >
-                                        {shipment.trackingNumber}
-                                      </a>
+                                      <span onClick={(e) => e.stopPropagation()}>
+                                        <TrackingLink
+                                          courierPartner={shipment.courierPartner}
+                                          trackingNumber={shipment.trackingNumber}
+                                          className="font-medium text-zinc-200 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                        />
+                                      </span>
                                       <Button
                                         variant="ghost"
                                         size="sm"
@@ -829,6 +853,11 @@ export function InfluencerSection() {
                                           e.stopPropagation();
                                           setEditingTrackingId(shipment.id);
                                           setEditTrackingValue(shipment.trackingNumber);
+                                          setEditCourierValue(
+                                            COURIERS.some((c) => c.id === shipment.courierPartner)
+                                              ? shipment.courierPartner
+                                              : "DTDC"
+                                          );
                                         }}
                                       >
                                         <Pencil className="h-2.5 w-2.5" />
@@ -841,6 +870,7 @@ export function InfluencerSection() {
                                         e.stopPropagation();
                                         setEditingTrackingId(shipment.id);
                                         setEditTrackingValue("");
+                                        setEditCourierValue("DTDC");
                                       }}
                                     >
                                       <Plus className="h-3 w-3" />

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { data } from "@/lib/data";
 import { trackShipment } from "@/lib/dtdc";
+import { isApiTrackedCourier } from "@/lib/couriers";
 
 export async function POST() {
   try {
@@ -22,6 +23,7 @@ export async function POST() {
       if (
         !shipment.trackingNumber ||
         shipment.isJaipurInfluencer ||
+        !isApiTrackedCourier(shipment.courierPartner) ||
         shipment.deliveryStatus === "Video Received" ||
         shipment.deliveryStatus === "Completed"
       ) continue;

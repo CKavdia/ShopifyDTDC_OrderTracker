@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { data } from "@/lib/data";
 import { trackShipment } from "@/lib/dtdc";
+import { isApiTrackedCourier } from "@/lib/couriers";
 import { resolveStatus, validateTransition, logBlockedTransition } from "@/lib/status-machine";
 import { pushShopifyShipmentStatus, toShopifyShipmentStatus } from "@/lib/shopify";
 
@@ -24,6 +25,8 @@ export async function POST() {
 
     for (const order of activeOrders) {
       if (!order.trackingNumber) continue;
+      // Only DTDC shipments can be polled via the DTDC API.
+      if (!isApiTrackedCourier(order.courierPartner)) continue;
 
       const result = await trackShipment(order.trackingNumber);
 

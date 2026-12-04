@@ -244,7 +244,8 @@ export interface DataProvider {
   updateInfluencerShippingChargePaid(shipmentId: string, paid: boolean): Promise<void>;
   updateInfluencerTrackingNumber(
     shipmentId: string,
-    trackingNumber: string
+    trackingNumber: string,
+    courierPartner?: string
   ): Promise<void>;
   // Invoicing: assign (or reuse) a sequential invoice number and log it.
   getOrCreateInvoiceNumber(

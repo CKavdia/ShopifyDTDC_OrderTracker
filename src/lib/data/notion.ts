@@ -1405,7 +1405,8 @@ export const notionProvider: DataProvider = {
 
   async updateInfluencerTrackingNumber(
     shipmentId: string,
-    trackingNumber: string
+    trackingNumber: string,
+    courierPartner: string = "DTDC"
   ): Promise<void> {
     const now = new Date().toISOString().split("T")[0];
     const properties: Record<string, unknown> = {
@@ -1415,7 +1416,7 @@ export const notionProvider: DataProvider = {
       "Last Updated": { date: { start: now } },
     };
     if (trackingNumber) {
-      properties["Courier Partner"] = { select: { name: "DTDC" } };
+      properties["Courier Partner"] = { select: { name: courierPartner || "DTDC" } };
     }
     const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
       method: "PATCH",
