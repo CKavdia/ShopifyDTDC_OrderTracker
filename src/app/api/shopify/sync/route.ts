@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { data } from "@/lib/data";
+import { findCourier } from "@/lib/couriers";
 import {
   getFulfilledOrders,
   getUnfulfilledOrders,
@@ -54,8 +55,11 @@ export async function POST() {
         customerPhone: order.shipping_address?.phone || "",
         shippingAddress: formatShippingAddress(order.shipping_address),
         trackingNumber,
+        // Only trust Shopify's courier when it names one of our registry
+        // couriers — third-party labels (e.g. FedEx) get "" and Notion
+        // defaults to DTDC; the real courier is picked in the dashboard.
         courierPartner:
-          order.fulfillments?.[0]?.tracking_company || "DTDC",
+          findCourier(order.fulfillments?.[0]?.tracking_company)?.id || "",
         paymentMethod,
         orderTotal: getOrderValue(order),
         codCollectionStatus: isCOD ? "Pending" : "",

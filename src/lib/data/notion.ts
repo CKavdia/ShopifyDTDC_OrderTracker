@@ -564,6 +564,14 @@ export const notionProvider: DataProvider = {
       // manual-marked prepaid, so re-deriving on sync would wrongly flip COD → Prepaid.
       // Keep it immutable after the first capture.
       delete updateProps["Payment Method"];
+      // Courier Partner is picked in the dashboard (Tirupati / Anjani / Shree
+      // Maruti / DTDC). Shopify's tracking_company names third-party label
+      // couriers (e.g. FedEx), so re-writing it on sync would clobber the
+      // manual choice and break the tracking link.
+      delete updateProps["Courier Partner"];
+      // Never blank an existing tracking number just because Shopify has no
+      // fulfillment tracking for it (manually tracked couriers).
+      if (!order.trackingNumber) delete updateProps["Tracking Number"];
       const res = await fetch(`${NOTION_API}/pages/${pageId}`, {
         method: "PATCH",
         headers: headers(),
