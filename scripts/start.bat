@@ -7,16 +7,26 @@ echo   Urban Naari Order Tracker - Starting...
 echo ============================================
 echo.
 
-:: Auto-run setup if node_modules missing
-if not exist "node_modules" (
-    echo [INFO] Dependencies not installed. Running setup first...
+:: Verify dependencies on every start (npm install is a fast no-op when in sync,
+:: and self-heals when package.json gained new deps since the last run)
+where npm >nul 2>nul
+if %errorlevel% neq 0 (
+    echo [INFO] Node.js/npm not found. Running setup first...
     echo.
     call "%~dp0setup.bat"
-    if not exist "node_modules" (
-        echo [ERROR] Setup failed. Please run setup.bat first.
+) else (
+    echo [INFO] Syncing dependencies...
+    call npm install --no-audit --no-fund
+    if %errorlevel% neq 0 (
+        echo [ERROR] npm install failed. Run setup.bat manually.
         pause
         exit /b 1
     )
+)
+if not exist "node_modules\pdf-lib\package.json" (
+    echo [ERROR] Dependencies still missing. Run setup.bat first.
+    pause
+    exit /b 1
 )
 
 :: Check .env.local

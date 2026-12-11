@@ -18,17 +18,27 @@ echo "  Urban Naari Order Tracker - Starting..."
 echo "============================================"
 echo
 
-# Auto-run setup if node_modules missing
-if [ ! -d "node_modules" ]; then
-    echo "[INFO] Dependencies not installed. Running setup first..."
+# Verify dependencies on every start (npm install is a fast no-op when in sync,
+# and self-heals when package.json gained new deps since the last run)
+if ! command -v npm &> /dev/null; then
+    echo "[INFO] Node.js/npm not found. Running setup first..."
     echo
     bash "$(dirname "$0")/setup.command"
-    if [ ! -d "node_modules" ]; then
-        echo "[ERROR] Setup failed. Please run setup.command first."
+else
+    echo "[INFO] Syncing dependencies..."
+    npm install --no-audit --no-fund
+    if [ $? -ne 0 ]; then
+        echo "[ERROR] npm install failed. Run setup.command manually."
         echo
         read -p "Press Enter to exit..."
         exit 1
     fi
+fi
+if [ ! -f "node_modules/pdf-lib/package.json" ]; then
+    echo "[ERROR] Dependencies still missing. Run setup.command first."
+    echo
+    read -p "Press Enter to exit..."
+    exit 1
 fi
 
 # Check .env.local
