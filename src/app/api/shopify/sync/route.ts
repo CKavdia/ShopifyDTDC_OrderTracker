@@ -60,6 +60,7 @@ export async function POST() {
         // defaults to DTDC; the real courier is picked in the dashboard.
         courierPartner:
           findCourier(order.fulfillments?.[0]?.tracking_company)?.id || "",
+        extraTracking: [],
         paymentMethod,
         orderTotal: getOrderValue(order),
         codCollectionStatus: isCOD ? "Pending" : "",
@@ -130,6 +131,7 @@ export async function POST() {
         shippingAddress: formatShippingAddress(order.shipping_address),
         trackingNumber: "",
         courierPartner: "",
+        extraTracking: [],
         paymentMethod,
         orderTotal: getOrderValue(order),
         codCollectionStatus: isCOD ? "Pending" : "",

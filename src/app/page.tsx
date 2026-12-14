@@ -45,6 +45,7 @@ import {
   X,
   Menu,
   Activity,
+  MoreVertical,
   MapPin,
   Calendar,
   User,
@@ -74,6 +75,7 @@ import { ShippingExportDialog } from "@/components/ShippingExportDialog";
 import { ShippingRatesPanel } from "@/components/ShippingSettingsDialog";
 import { WeightInput } from "@/components/WeightInput";
 import { TrackingLink } from "@/components/TrackingLink";
+import { ManageTrackingDialog } from "@/components/ManageTrackingDialog";
 import { getShippingConfig, calculateShippingCharge } from "@/lib/shipping";
 import { COURIERS, trackingUrlFor } from "@/lib/couriers";
 import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable } from "@/lib/data/types";
@@ -889,6 +891,8 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState<Set<string>>(new Set());
   const [cancelDialogOrder, setCancelDialogOrder] = useState<string | null>(null);
+  const [manageTrackingOrder, setManageTrackingOrder] = useState<Order | null>(null);
+  const [trackingMenuFor, setTrackingMenuFor] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cachedLineItems, setCachedLineItems] = useState<Record<string, string>>({});
 
@@ -1943,16 +1947,92 @@ Thank you! ${E.heart}
                                 Tracking #
                               </span>
                               {order.trackingNumber ? (
-                                <TrackingLink
-                                  courierPartner={order.courierPartner}
-                                  trackingNumber={order.trackingNumber}
-                                  className="font-medium text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-600"
-                                />
+                                <span className="inline-flex items-center gap-1.5">
+                                  <TrackingLink
+                                    courierPartner={order.courierPartner}
+                                    trackingNumber={order.trackingNumber}
+                                    className="font-medium text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                  />
+                                  {order.extraTracking.length > 0 && (
+                                    <span className="text-[10px] text-zinc-500 border border-zinc-700 rounded px-1">
+                                      +{order.extraTracking.length}
+                                    </span>
+                                  )}
+                                  <span className="relative inline-flex">
+                                    <button
+                                      title="Tracking options"
+                                      aria-label="Tracking options"
+                                      className={`h-6 w-6 inline-flex items-center justify-center rounded-md border transition-colors ${
+                                        trackingMenuFor === order.id
+                                          ? "border-zinc-500 bg-zinc-700/60 text-zinc-100"
+                                          : "border-zinc-700 bg-zinc-800/80 text-zinc-400 hover:text-zinc-100 hover:border-zinc-500"
+                                      }`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setTrackingMenuFor(
+                                          trackingMenuFor === order.id
+                                            ? null
+                                            : order.id
+                                        );
+                                      }}
+                                    >
+                                      <MoreVertical className="h-3.5 w-3.5" />
+                                    </button>
+                                    {trackingMenuFor === order.id && (
+                                      <>
+                                        {/* Click-away catcher */}
+                                        <span
+                                          className="fixed inset-0 z-40"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setTrackingMenuFor(null);
+                                          }}
+                                        />
+                                        <span
+                                          className="absolute right-0 top-full mt-1 z-50 block min-w-[180px] rounded-lg border border-zinc-700 bg-zinc-900 py-1 shadow-xl shadow-black/50"
+                                          onClick={(e) => e.stopPropagation()}
+                                        >
+                                          <button
+                                            className="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800 text-left"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setTrackingMenuFor(null);
+                                              setManageTrackingOrder(order);
+                                            }}
+                                          >
+                                            <PencilLine className="h-3.5 w-3.5 text-zinc-500" />
+                                            Edit Tracking
+                                            {order.extraTracking.length > 0 && (
+                                              <span className="ml-auto text-[10px] text-zinc-500">
+                                                +{order.extraTracking.length}
+                                              </span>
+                                            )}
+                                          </button>
+                                        </span>
+                                      </>
+                                    )}
+                                  </span>
+                                </span>
                               ) : (
                                 <span className="font-medium text-zinc-300">
                                   -
                                 </span>
                               )}
+                              {order.extraTracking.map((extra) => (
+                                <span
+                                  key={extra.number}
+                                  className="flex items-center gap-1 mt-0.5"
+                                >
+                                  <TrackingLink
+                                    courierPartner={extra.courier}
+                                    trackingNumber={extra.number}
+                                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                  />
+                                  <span className="text-[10px] text-zinc-500 border border-zinc-700 rounded px-1">
+                                    {extra.courier}
+                                  </span>
+                                </span>
+                              ))}
                             </div>
                           </div>
                           {order.deliveredTimestamp && (
@@ -2658,6 +2738,15 @@ Thank you! ${E.heart}
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Manage Tracking (3-dots) Dialog */}
+      <ManageTrackingDialog
+        order={manageTrackingOrder}
+        onOpenChange={(open) => {
+          if (!open) setManageTrackingOrder(null);
+        }}
+        onUpdated={() => onOrderUpdated?.()}
+      />
     </div>
   );
 }

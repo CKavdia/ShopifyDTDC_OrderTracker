@@ -4,6 +4,7 @@ import {
   OrderFilters,
   DeliveryStatus,
   TrackingEvent,
+  ExtraTracking,
   InfluencerShipment,
   Product,
   CodConfirmationStatus,
@@ -51,6 +52,25 @@ let followUpPropertyCreated = false;
 let rtoWhatsappPropertyCreated = false;
 let rtoFollowUpPropertyCreated = false;
 let ofdWhatsappPropertyCreated = false;
+let additionalTrackingPropertyCreated = false;
+
+async function ensureAdditionalTrackingProperty(databaseId: string) {
+  if (additionalTrackingPropertyCreated) return;
+  try {
+    await fetch(`${NOTION_API}/databases/${databaseId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Additional Tracking": { rich_text: {} },
+        },
+      }),
+    });
+  } catch {
+    // Property may already exist
+  }
+  additionalTrackingPropertyCreated = true;
+}
 
 async function ensureDtdcFieldProperties(databaseId: string, isInfluencer: boolean) {
   const flag = isInfluencer ? dtdcFieldsInfluencerCreated : dtdcFieldsPropertyCreated;
@@ -229,6 +249,24 @@ function parseOrder(page: Record<string, unknown>): Order {
     }
   }
 
+  let extraTracking: ExtraTracking[] = [];
+  const extraStr = getText(props["Additional Tracking"]);
+  if (extraStr) {
+    try {
+      const parsed = JSON.parse(extraStr);
+      if (Array.isArray(parsed)) {
+        extraTracking = parsed
+          .filter(
+            (e): e is { number: string; courier: string } =>
+              e && typeof e.number === "string" && e.number
+          )
+          .map((e) => ({ number: e.number, courier: e.courier || "DTDC" }));
+      }
+    } catch {
+      extraTracking = [];
+    }
+  }
+
   const paymentMethod = getSelect(props["Payment Method"]);
   const codStatus = getSelect(props["COD Collection Status"]);
   const shippingModeRaw = getSelect(props["Shipping Mode"]);
@@ -247,6 +285,7 @@ function parseOrder(page: Record<string, unknown>): Order {
     shippingAddress: getText(props["Shipping Address"]),
     trackingNumber: getText(props["Tracking Number"]),
     courierPartner: getSelect(props["Courier Partner"]),
+    extraTracking,
     paymentMethod: (paymentMethod === "COD" ? "COD" : "Prepaid") as "COD" | "Prepaid",
     orderTotal,
     codCollectionStatus: (codStatus === "Pending" || codStatus === "Collected" ? codStatus : "") as "Pending" | "Collected" | "",
@@ -742,6 +781,61 @@ export const notionProvider: DataProvider = {
     if (!res.ok) {
       const errorBody = await res.text();
       console.error(`Notion assignTracking failed for ${orderId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateOrderTrackingInfo(
+    orderId: string,
+    info: {
+      trackingNumber?: string;
+      courierPartner?: string;
+      extraTracking?: ExtraTracking[];
+    }
+  ): Promise<void> {
+    const dbId = await getDatabaseId();
+
+    const properties: Record<string, unknown> = {};
+    if (info.trackingNumber !== undefined) {
+      properties["Tracking Number"] = {
+        rich_text: [{ text: { content: info.trackingNumber } }],
+      };
+      // The old AWB's synced status/timeline no longer apply to the new one.
+      properties["Delivery Status"] = { select: { name: "Booked" } };
+      properties["Tracking Timeline"] = { rich_text: [] };
+      properties["Last Updated"] = {
+        date: { start: new Date().toISOString().split("T")[0] },
+      };
+    }
+    if (info.courierPartner !== undefined) {
+      properties["Courier Partner"] = {
+        select: { name: info.courierPartner },
+      };
+    }
+    if (info.extraTracking !== undefined) {
+      await ensureAdditionalTrackingProperty(dbId);
+      properties["Additional Tracking"] = info.extraTracking.length
+        ? {
+            rich_text: toRichTextBlocks(
+              JSON.stringify(
+                info.extraTracking.map((e) => ({ n: e.number, c: e.courier }))
+              )
+            ),
+          }
+        : { rich_text: [] };
+    }
+
+    const res = await fetch(`${NOTION_API}/pages/${orderId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({ properties }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(
+        `Notion updateOrderTrackingInfo failed for ${orderId}: ${res.status}`,
+        errorBody
+      );
       throw new Error(`Notion update failed: ${res.status}`);
     }
   },

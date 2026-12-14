@@ -31,6 +31,13 @@ export interface TrackingEvent {
   branch: string;
 }
 
+// An additional AWB on the same order (split shipments / rebooked parcels).
+// Stored in Notion as JSON in the "Additional Tracking" rich_text property.
+export interface ExtraTracking {
+  number: string;
+  courier: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -41,6 +48,7 @@ export interface Order {
   shippingAddress: string;
   trackingNumber: string;
   courierPartner: string;
+  extraTracking: ExtraTracking[];
   paymentMethod: "COD" | "Prepaid";
   orderTotal: number;
   codCollectionStatus: "Pending" | "Collected" | "";
@@ -200,6 +208,16 @@ export interface DataProvider {
     orderId: string,
     trackingNumber: string,
     courierPartner: string
+  ): Promise<void>;
+  // Manually correct the primary tracking number / courier (wrong AWB typed in),
+  // and manage extra AWBs on the same order. Only provided fields are written.
+  updateOrderTrackingInfo(
+    orderId: string,
+    info: {
+      trackingNumber?: string;
+      courierPartner?: string;
+      extraTracking?: ExtraTracking[];
+    }
   ): Promise<void>;
   markEmailSent(orderId: string): Promise<void>;
   markReviewEmailSent(orderId: string): Promise<void>;

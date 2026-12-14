@@ -666,8 +666,9 @@ async function updateExistingFulfillmentTracking(
   fulfillmentOrdersForDebug: Array<{
     id: number;
     status: string;
-    line_items: Array<{ id: number; quantity: number; fulfillable_quantity: number }>;
-  }>
+    line_items?: Array<{ id: number; quantity: number; fulfillable_quantity: number }>;
+  }>,
+  notifyCustomer = false
 ): Promise<void> {
   const fData = (await shopifyFetch(
     `/orders/${shopifyOrderId}/fulfillments.json`
@@ -688,7 +689,7 @@ async function updateExistingFulfillmentTracking(
     const debug = fulfillmentOrdersForDebug.map((fo) => ({
       id: fo.id,
       status: fo.status,
-      items: fo.line_items.map((li) => ({
+      items: (fo.line_items ?? []).map((li) => ({
         id: li.id,
         qty: li.quantity,
         fulfillable: li.fulfillable_quantity,
@@ -700,13 +701,14 @@ async function updateExistingFulfillmentTracking(
   }
 
   // Recovery path: Shopify already fulfilled this order (and likely already
-  // emailed the customer the first time). Update tracking silently — do NOT
-  // resend the shipping email.
+  // emailed the customer the first time). Silent by default — only notify when
+  // the caller explicitly asks (e.g. the "Notify customer" toggle on a manual
+  // tracking correction).
   await shopifyFetch(`/fulfillments/${target.id}/update_tracking.json`, {
     method: "POST",
     body: {
       fulfillment: {
-        notify_customer: false,
+        notify_customer: notifyCustomer,
         tracking_info: {
           number: trackingNumber,
           company: courierPartner || "DTDC",
@@ -714,6 +716,30 @@ async function updateExistingFulfillmentTracking(
       },
     },
   });
+}
+
+/**
+ * Correct the tracking on an already-created Shopify fulfillment (wrong AWB
+ * typed in, courier changed). When notifyCustomer is true, Shopify re-sends
+ * its shipping-confirmation email carrying the new tracking number.
+ */
+export async function pushTrackingCorrection(
+  shopifyOrderId: string,
+  trackingNumber: string,
+  courierPartner: string,
+  notifyCustomer: boolean
+): Promise<void> {
+  const foData = (await shopifyFetch(
+    `/orders/${shopifyOrderId}/fulfillment_orders.json`
+  )) as { fulfillment_orders: Array<{ id: number; status: string }> };
+
+  await updateExistingFulfillmentTracking(
+    shopifyOrderId,
+    trackingNumber,
+    courierPartner,
+    foData.fulfillment_orders || [],
+    notifyCustomer
+  );
 }
 
 // --- Shipment status push -------------------------------------------------
