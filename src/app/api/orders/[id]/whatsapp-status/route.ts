@@ -47,7 +47,7 @@ export async function PATCH(
     const body = await request.json();
     const { status } = body;
 
-    if (status !== "Confirmed on Call" && status !== "Confirmed on WhatsApp" && status !== "Declined" && status !== "No Reply") {
+    if (status !== "Pending" && status !== "Confirmed on Call" && status !== "Confirmed on WhatsApp" && status !== "Declined" && status !== "No Reply") {
       return NextResponse.json(
         { success: false, error: "Invalid COD confirmation status" },
         { status: 400 }

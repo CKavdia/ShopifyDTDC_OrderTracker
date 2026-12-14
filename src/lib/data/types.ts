@@ -19,7 +19,7 @@ export type DeliveryStatus =
 
 export type EmailType = "delivery_confirmation" | "review_request";
 
-export type CodConfirmationStatus = "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply" | "";
+export type CodConfirmationStatus = "Pending" | "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply" | "";
 
 export type RtoConfirmationStatus = "Reachable" | "Cancel" | "No Reply" | "";
 
@@ -223,7 +223,7 @@ export interface DataProvider {
   markReviewEmailSent(orderId: string): Promise<void>;
   cancelOrder(orderId: string, reason: string): Promise<void>;
   markWhatsAppSent(orderId: string, isCod: boolean): Promise<void>;
-  updateCodConfirmation(orderId: string, status: "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply"): Promise<void>;
+  updateCodConfirmation(orderId: string, status: "Pending" | "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply"): Promise<void>;
   recordWhatsAppFollowUp(orderId: string): Promise<void>;
   markRtoWhatsAppSent(orderId: string): Promise<void>;
   updateRtoConfirmation(orderId: string, status: "Reachable" | "Cancel" | "No Reply"): Promise<void>;

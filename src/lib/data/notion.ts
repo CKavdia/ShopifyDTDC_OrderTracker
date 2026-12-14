@@ -1080,6 +1080,7 @@ export const notionProvider: DataProvider = {
             "COD Confirmed": {
               select: {
                 options: [
+                  { name: "Pending", color: "yellow" },
                   { name: "Confirmed on Call", color: "green" },
                   { name: "Confirmed on WhatsApp", color: "blue" },
                   { name: "Declined", color: "red" },
@@ -1141,7 +1142,7 @@ export const notionProvider: DataProvider = {
     }
   },
 
-  async updateCodConfirmation(orderId: string, status: "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply"): Promise<void> {
+  async updateCodConfirmation(orderId: string, status: "Pending" | "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply"): Promise<void> {
     const res = await fetch(`${NOTION_API}/pages/${orderId}`, {
       method: "PATCH",
       headers: headers(),

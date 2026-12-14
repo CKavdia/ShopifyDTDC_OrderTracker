@@ -1343,7 +1343,7 @@ Thank you! ${E.heart}
     }
   };
 
-  const handleCodConfirmation = async (orderId: string, status: "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply") => {
+  const handleCodConfirmation = async (orderId: string, status: "Pending" | "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply") => {
     setActionLoading(`cod-confirm-${orderId}`);
     try {
       const res = await fetch(`/api/orders/${orderId}/whatsapp-status`, {
@@ -1601,6 +1601,29 @@ Thank you! ${E.heart}
                         </span>
                         <PaymentBadgeDark method={order.paymentMethod} />
                         {order.paymentMethod === "COD" &&
+                          order.deliveryStatus === "Unfulfilled" &&
+                          (order.codConfirmationStatus === "Confirmed on Call" ? (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-green-500/15 text-green-400 border border-green-500/30">
+                              Confirmed (Call)
+                            </span>
+                          ) : order.codConfirmationStatus === "Confirmed on WhatsApp" ? (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                              Confirmed (WhatsApp)
+                            </span>
+                          ) : order.codConfirmationStatus === "Declined" ? (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-red-500/15 text-red-400 border border-red-500/30">
+                              Declined
+                            </span>
+                          ) : order.codConfirmationStatus === "No Reply" ? (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-zinc-500/10 text-zinc-400 border border-zinc-500/30">
+                              No Reply
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                              Confirmation Pending
+                            </span>
+                          ))}
+                        {order.paymentMethod === "COD" &&
                           order.deliveryStatus !== "Unfulfilled" &&
                           (order.codCollectionStatus === "Collected" ? (
                             <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-0.5">
@@ -1795,11 +1818,9 @@ Thank you! ${E.heart}
                           <div className="flex items-center gap-3 mb-4 px-1">
                             <span className="text-xs text-zinc-500">COD Confirmation:</span>
                             <Select
-                              value={order.codConfirmationStatus || "_none"}
+                              value={order.codConfirmationStatus || "Pending"}
                               onValueChange={(val) => {
-                                if (val !== "_none") {
-                                  handleCodConfirmation(order.id, val as "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply");
-                                }
+                                handleCodConfirmation(order.id, val as "Pending" | "Confirmed on Call" | "Confirmed on WhatsApp" | "Declined" | "No Reply");
                               }}
                               disabled={actionLoading === `cod-confirm-${order.id}`}
                             >
@@ -1813,13 +1834,16 @@ Thank you! ${E.heart}
                                     ? "border-red-500/40 text-red-400"
                                     : order.codConfirmationStatus === "No Reply"
                                     ? "border-zinc-500/40 text-zinc-400"
-                                    : "border-zinc-700 text-zinc-500"
+                                    : "border-amber-500/40 text-amber-400"
                                 }`}
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 <SelectValue placeholder="Select status..." />
                               </SelectTrigger>
                               <SelectContent>
+                                <SelectItem value="Pending">
+                                  <span className="text-amber-400">Pending</span>
+                                </SelectItem>
                                 <SelectItem value="Confirmed on Call">
                                   <span className="text-green-400">Confirmed on Call</span>
                                 </SelectItem>
