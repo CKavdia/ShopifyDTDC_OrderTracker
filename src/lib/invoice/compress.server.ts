@@ -55,6 +55,8 @@ const PASSES = [
   { maxSide: 2000, quality: 82 },
   { maxSide: 1600, quality: 72 },
   { maxSide: 1200, quality: 62 },
+  { maxSide: 800, quality: 52 },
+  { maxSide: 600, quality: 42 },
 ];
 
 async function recompressImages(

@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
     let pdf: { filename: string; data: Buffer } | undefined;
     if (input.pdfBase64) {
       const buf = Buffer.from(input.pdfBase64, "base64");
-      if (buf.length === 0 || buf.length > 10 * 1024 * 1024) {
+      if (buf.length === 0 || buf.length > 50 * 1024 * 1024) {
         return NextResponse.json({ error: "Attached PDF is too large." }, { status: 413 });
       }
       pdf = { filename: input.filename || "wholesale-invoice.pdf", data: buf };

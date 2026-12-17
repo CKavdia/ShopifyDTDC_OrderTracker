@@ -21,9 +21,9 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "Attach a PDF file." }, { status: 400 });
     }
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > 50 * 1024 * 1024) {
       return NextResponse.json(
-        { error: "PDF is larger than 10 MB." },
+        { error: "PDF is larger than 50 MB." },
         { status: 413 }
       );
     }
