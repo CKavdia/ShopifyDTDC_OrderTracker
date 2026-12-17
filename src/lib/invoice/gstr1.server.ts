@@ -219,7 +219,9 @@ export async function buildGstr1Summary(
         const isShipping = !!l.service;
         addLine({
           order: snap.invoiceNo || orderName,
-          date: orderDate,
+          // Ledger rows record the invoice date; fall back to the order date
+          // for pre-ledger rows missing it.
+          date: snap.invoiceDate?.slice(0, 10) || orderDate,
           gstin: snap.gstin,
           state,
           product: l.variantTitle
@@ -800,6 +802,7 @@ export async function renderGstr1Workbook(
     string,
     {
       invoice: string;
+      date: string;
       gstin: string;
       state: string;
       hsn: string;
@@ -818,6 +821,7 @@ export async function renderGstr1Workbook(
       byInvHsnB2b.get(key) ??
       {
         invoice: r.order,
+        date: r.date,
         gstin: r.gstin,
         state: r.state,
         hsn: r.hsn,
@@ -838,15 +842,16 @@ export async function renderGstr1Workbook(
     byInvHsnB2b.set(key, g);
   }
   const wsb = wb.addWorksheet("B2B Summary");
-  const bwidths = [17, 17, 24, 14, 10, 8, 16, 12, 12, 12, 16];
+  const bwidths = [17, 12, 17, 24, 14, 10, 8, 16, 12, 12, 12, 16];
   wsb.columns = bwidths.map((w) => ({ width: w }));
-  const B_MONEY = [7, 8, 9, 10, 11];
-  const B_QTY = 6;
-  const B_RATE = 5;
+  const B_MONEY = [8, 9, 10, 11, 12];
+  const B_QTY = 7;
+  const B_RATE = 6;
 
   styleHeader(
     wsb.addRow([
       "Invoice",
+      "Invoice Date",
       "Buyer GSTIN",
       "State (Place of Supply)",
       "HSN",
@@ -871,6 +876,7 @@ export async function renderGstr1Workbook(
   for (const g of b2bRows) {
     const r = wsb.addRow([
       g.invoice,
+      g.date,
       g.gstin,
       g.state,
       g.hsn || "(blank)",
@@ -891,6 +897,7 @@ export async function renderGstr1Workbook(
       "",
       "",
       "",
+      "",
       round2(b2bRows.reduce((a, g) => a + g.qty, 0)),
       round2(b2bRows.reduce((a, g) => a + g.taxable, 0)),
       round2(b2bRows.reduce((a, g) => a + g.cgst, 0)),
@@ -898,7 +905,7 @@ export async function renderGstr1Workbook(
       round2(b2bRows.reduce((a, g) => a + g.igst, 0)),
       round2(b2bRows.reduce((a, g) => a + g.total, 0)),
     ]),
-    11,
+    12,
     B_MONEY,
     B_QTY
   );
