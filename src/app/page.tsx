@@ -1784,9 +1784,20 @@ Thank you! ${E.heart}
                                   key={`${li.title}-${li.variantTitle}-${idx}`}
                                   className="text-sm text-zinc-300"
                                 >
-                                  <span className="font-medium">
-                                    {li.title}
-                                  </span>
+                                  {li.productHandle && SHOPIFY_STORE_URL ? (
+                                    <a
+                                      href={`https://${SHOPIFY_STORE_URL}/products/${li.productHandle}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-medium text-zinc-200 hover:text-blue-300 hover:underline inline-flex items-center gap-1"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {li.title}
+                                      <ExternalLink className="h-3 w-3 text-zinc-500" />
+                                    </a>
+                                  ) : (
+                                    <span className="font-medium">{li.title}</span>
+                                  )}
                                   <span className="text-xs text-zinc-500 ml-2">
                                     × {li.quantity}
                                   </span>
