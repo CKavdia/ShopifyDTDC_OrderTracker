@@ -38,6 +38,24 @@ export interface ExtraTracking {
   courier: string;
 }
 
+// One line of an order as Shopify reports it (fetched live via
+// /api/orders/[id]/line-items). `options` are the variant's selected choices
+// plus the line-item properties ("Top Size: 4XL", …); productHandle builds the
+// storefront product link; variantTitle is the merchant's variant label.
+export interface OrderLineItem {
+  title: string;
+  quantity: number;
+  variantTitle: string;
+  productHandle: string;
+  options: Array<{ name: string; value: string }>;
+}
+
+// One dated entry in an order's remark history (newest first when read back).
+export interface OrderRemarkEntry {
+  date: string; // YYYY-MM-DD
+  remark: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -75,6 +93,9 @@ export interface Order {
   weightGrams: number;
   shippingChargePaid: boolean;
   cancellationReason: string;
+  // Append-only remark history about order status (newest first). Stored in
+  // Notion as a JSON array in the "Remark" rich_text property.
+  remarks: OrderRemarkEntry[];
   whatsappSent: boolean;
   codConfirmationStatus: CodConfirmationStatus;
   whatsappFollowUpCount: number;
@@ -200,6 +221,8 @@ export interface DataProvider {
   ): Promise<void>;
   updateOrderWeight(orderId: string, weightGrams: number): Promise<void>;
   updateShippingChargePaid(orderId: string, paid: boolean): Promise<void>;
+  // Append a dated entry to the order's remark history.
+  addOrderRemark(orderId: string, remark: string): Promise<void>;
   updateRtoTracking(
     orderId: string,
     rtoTrackingNumber: string

@@ -903,26 +903,83 @@ export async function pushShopifyShipmentStatus(
   return { pushed: true };
 }
 
+const ORDER_LINE_ITEMS_QUERY = `
+  query OrderLineItems($id: ID!) {
+    order(id: $id) {
+      lineItems(first: 100) {
+        edges {
+          node {
+            title
+            quantity
+            currentQuantity
+            variantTitle
+            customAttributes {
+              key
+              value
+            }
+            product {
+              handle
+            }
+            variant {
+              selectedOptions {
+                name
+                value
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
 export async function getOrderLineItems(
   shopifyOrderId: string
-): Promise<Array<{ title: string; quantity: number; variantTitle: string }>> {
-  const data = (await shopifyFetch(`/orders/${shopifyOrderId}.json`)) as {
+): Promise<Array<{ title: string; quantity: number; variantTitle: string; productHandle: string; options: Array<{ name: string; value: string }> }>> {
+  // GraphQL instead of REST: REST's `variant_title` collapses to the merchant's
+  // variant label (often just a price or blank). The real per-choice details the
+  // confirmation calls need live in the line-item properties ("Top Size: 4XL" …)
+  // and, when no properties are set, in the variant's selected options.
+  const gid = `gid://shopify/Order/${shopifyOrderId}`;
+  const data = (await shopifyGraphQL<{
     order: {
-      line_items: Array<{
-        title: string;
-        quantity: number;
-        current_quantity?: number;
-        variant_title: string | null;
-      }>;
-    };
-  };
-  return data.order.line_items
-    .map((li) => ({
-      title: li.title,
-      // current_quantity reflects order edits (a swapped-out size has current_quantity 0)
-      quantity: li.current_quantity ?? li.quantity,
-      variantTitle: li.variant_title || "",
-    }))
+      lineItems: {
+        edges: Array<{
+          node: {
+            title: string;
+            quantity: number;
+            currentQuantity?: number;
+            variantTitle: string | null;
+            customAttributes: Array<{ key: string; value: string }> | null;
+            product: { handle: string } | null;
+            variant: { selectedOptions: Array<{ name: string; value: string }> } | null;
+          };
+        }>;
+      } | null;
+    } | null;
+  }>(ORDER_LINE_ITEMS_QUERY, { id: gid }));
+
+  return (data.order?.lineItems?.edges || [])
+    .map(({ node: li }) => {
+      // Line-item properties win: they carry the customer-chosen sizes. Drop
+      // underscore-prefixed internal keys; an empty value hides the entry.
+      const attributes = (li.customAttributes || [])
+        .filter((c) => c.key && !c.key.startsWith("_") && c.value)
+        .map((c) => ({ name: c.key, value: c.value }));
+      // Variant options are the fallback / supplement, minus price-like
+      // choices ("Set Price: ₹2,570") that duplicate the order total.
+      const options = (li.variant?.selectedOptions || []).filter(
+        (o) => o.value && !/price/i.test(o.name) && !o.value.includes("₹")
+      );
+      return {
+        title: li.title,
+        // currentQuantity reflects order edits (a swapped-out size has current_quantity 0)
+        quantity: li.currentQuantity ?? li.quantity,
+        variantTitle: li.variantTitle || "",
+        productHandle: li.product?.handle || "",
+        options: [...attributes, ...options],
+      };
+    })
     .filter((li) => li.quantity > 0);
 }
 
