@@ -139,14 +139,17 @@ Thank you! ${E.heart}
 function lineItemsToText(items: OrderLineItem[]): string {
   return items
     .map((li) => {
-      // Sizes matter most in confirmation messages; fall back to the variant
-      // label when the product has no size-ish options.
-      const sizeOptions = li.options?.filter((o) => /size/i.test(o.name)) || [];
-      const size = sizeOptions.length
-        ? sizeOptions.map((o) => o.value).join(" / ")
-        : li.variantTitle;
-      const sizeText = size ? ` (${size})` : "";
-      return `- ${li.title}${sizeText} x ${li.quantity}`;
+      // Full chosen details for the confirmation message; fall back to the
+      // merchant's variant label when a product has no options.
+      const details = (li.options || [])
+        .map((o) => `${o.name}: ${o.value}`)
+        .join(" · ");
+      const detailText = details
+        ? ` (${details})`
+        : li.variantTitle
+          ? ` (${li.variantTitle})`
+          : "";
+      return `- ${li.title}${detailText} x ${li.quantity}`;
     })
     .join("\n");
 }
