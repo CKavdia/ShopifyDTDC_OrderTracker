@@ -3036,9 +3036,19 @@ export default function DashboardCommandCenter() {
       const res = await fetch("/api/shopify/sync", { method: "POST" });
       const data = await res.json();
       if (data.success) {
+        const issuedTxt = data.invoicesIssued
+          ? ` · ${data.invoicesIssued} invoice${data.invoicesIssued === 1 ? "" : "s"} issued`
+          : "";
+        const failures: string[] = data.invoiceIssueFailed || [];
+        const failedTxt = failures.length
+          ? ` · ${failures.length} invoice${failures.length === 1 ? "" : "s"} failed: ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? "…" : ""}`
+          : "";
+        const issueErr = data.invoiceIssueError
+          ? ` · invoice issue failed: ${data.invoiceIssueError}`
+          : "";
         setMessage({
-          type: "success",
-          text: `Synced ${data.synced} fulfilled + ${data.unfulfilled || 0} unfulfilled orders${data.cancelled ? ` (${data.cancelled} cancelled)` : ""} from Shopify`,
+          type: data.invoiceIssueError ? "error" : "success",
+          text: `Synced ${data.synced} fulfilled + ${data.unfulfilled || 0} unfulfilled orders${data.cancelled ? ` (${data.cancelled} cancelled)` : ""} from Shopify${issuedTxt}${failedTxt}${issueErr}`,
         });
         fetchOrders();
 

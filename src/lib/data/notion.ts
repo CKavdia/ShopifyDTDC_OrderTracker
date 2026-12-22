@@ -1922,12 +1922,25 @@ export const notionProvider: DataProvider = {
     return { invoiceNo: title };
   },
 
+  async renumberInvoicesByDate(
+    fy: string
+  ): Promise<{ changed: RenumberChange[]; errors: string[] }> {
+    // Serialize against concurrent retail numbering: the renumber walk and
+    // assignInvoiceNumber both read the same FY rows.
+    const p = invoiceMutex.then(() => renumberUnfiled(fy));
+    invoiceMutex = p;
+    return p;
+  },
+
   async listInvoices(): Promise<InvoiceRecord[]> {
     const dbId = await getInvoicesDatabaseId();
     const rows = await queryDatabase(dbId, undefined, [
       { property: "Invoice Date", direction: "descending" },
+      // Tie-break for same-date invoices (Notion's tie order is otherwise
+      // arbitrary); numbers are zero-padded so title sort = series order.
+      { property: "Invoice No", direction: "descending" },
     ]);
-    return rows.map((row) => {
+    const records: InvoiceRecord[] = rows.map((row) => {
       const props = (row as { properties: Record<string, unknown> }).properties;
       const title = (props["Invoice No"] as { title?: Array<{ plain_text: string }> })
         ?.title?.[0]?.plain_text || "";
@@ -1984,6 +1997,14 @@ export const notionProvider: DataProvider = {
         lineItems: readLineItems(props),
       };
     });
+    // Enforce the series order for same-date invoices (Notion's tie order is
+    // arbitrary); numbers are zero-padded so string compare = series order.
+    records.sort((a, b) => {
+      if (a.invoiceDate !== b.invoiceDate)
+        return a.invoiceDate < b.invoiceDate ? 1 : -1;
+      return b.invoiceNo.localeCompare(a.invoiceNo);
+    });
+    return records;
   },
 };
 
@@ -2773,7 +2794,7 @@ async function assignInvoiceNumber(
     };
   }
 
-  await fetch(`${NOTION_API}/pages`, {
+  const createRes = await fetch(`${NOTION_API}/pages`, {
     method: "POST",
     headers: headers(),
     body: JSON.stringify({
@@ -2781,6 +2802,37 @@ async function assignInvoiceNumber(
       properties: newProps,
     }),
   });
+  if (!createRes.ok) {
+    const err = await createRes.text();
+    throw new Error(`Failed to create invoice ledger row: ${err.slice(0, 200)}`);
+  }
+  const createdId = ((await createRes.json()) as { id: string }).id;
+
+  // Keep the series numbered in date order: every fresh mint re-sorts the
+  // unfiled rows of this FY by invoice date (filed rows are frozen anchors and
+  // cap the walk). The provisional number above may move — read the final one
+  // back below so the PDF prints exactly what the ledger carries. Wholesale
+  // uploads already renumber the same way.
+  let finalInvoiceNo = invoiceNo;
+  try {
+    await renumberUnfiled(fy);
+    const rows = await queryDatabase(dbId, {
+      property: "FY",
+      rich_text: { equals: fy },
+    });
+    const mine = rows.find((r) => (r as { id: string }).id === createdId);
+    const titleProp = ((mine as { properties?: Record<string, unknown> })
+      ?.properties?.["Invoice No"] ?? {}) as {
+      title?: Array<{ plain_text: string }>;
+    };
+    finalInvoiceNo = titleProp.title?.[0]?.plain_text || invoiceNo;
+  } catch (e) {
+    // Renumber is best-effort: a filed anchor out of date order (or a full
+    // gap) must not fail the invoice download — keep the provisional number.
+    console.error("Post-mint renumber failed; keeping provisional number:", e);
+  }
+
+  return { invoiceNo: finalInvoiceNo, reused: false };
 
   return { invoiceNo, reused: false };
 }

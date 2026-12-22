@@ -600,6 +600,20 @@ export async function getPaidOrdersInRange(
   );
 }
 
+// All paid orders created on/after minISO (IST timestamp), oldest-first. Used
+// by the Invoices tab's eligible-orders table (financial-year window).
+export async function getPaidOrdersSince(minISO: string): Promise<ShopifyOrder[]> {
+  const orders = await fetchOrdersPaginated({
+    status: "any",
+    financial_status: "paid",
+    created_at_min: minISO,
+  });
+  // Oldest-first, matching getPaidOrdersInRange.
+  return orders.sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+}
+
 export async function createShopifyFulfillment(
   shopifyOrderId: string,
   trackingNumber: string,

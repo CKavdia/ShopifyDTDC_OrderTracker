@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { data } from "@/lib/data";
 import { findCourier } from "@/lib/couriers";
+import { issuePendingInvoices } from "@/lib/invoice/issue";
 import {
   getFulfilledOrders,
   getUnfulfilledOrders,
@@ -10,6 +11,21 @@ import {
 } from "@/lib/shopify";
 
 export async function POST() {
+  // Phase 0: Mint invoice numbers for every eligible order that has none —
+  // paid (any fulfillment state) or Delivered per Notion, this financial
+  // year. Runs FIRST and independently of the phases below: minting depends
+  // only on paid/delivered state, so a tracking-phase failure can no longer
+  // leave the invoice ledger stale. A mint failure never fails the sync.
+  let invoiceIssue: Awaited<ReturnType<typeof issuePendingInvoices>> | null =
+    null;
+  let invoiceIssueError: string | null = null;
+  try {
+    invoiceIssue = await issuePendingInvoices();
+  } catch (e) {
+    console.error("Auto-invoice issue failed:", e);
+    invoiceIssueError = e instanceof Error ? e.message : String(e);
+  }
+
   try {
     // Only sync orders updated in the last 7 days
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -207,6 +223,10 @@ export async function POST() {
       unfulfilled,
       cancelled,
       total: shopifyOrders.length + unfulfilledOrders.length,
+      invoicesIssued: invoiceIssue?.issued ?? 0,
+      // Full per-order failure messages, for the UI to surface.
+      invoiceIssueFailed: invoiceIssue?.failed ?? [],
+      invoiceIssueError,
     });
   } catch (error) {
     console.error("Shopify sync error:", error);

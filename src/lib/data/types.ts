@@ -271,6 +271,12 @@ export interface DataProvider {
   ): Promise<{ invoiceNo: string; reused: boolean }>;
   // List issued invoices (newest first) for the Invoices page.
   listInvoices(): Promise<InvoiceRecord[]>;
+  // Re-sort the unfiled invoices of a financial year so numbers follow date
+  // order (filed invoices stay frozen as anchors). Errors are per-row restamp
+  // failures — the walk itself never aborts them silently.
+  renumberInvoicesByDate(
+    fy: string
+  ): Promise<{ changed: RenumberChange[]; errors: string[] }>;
   // Per-FY starting invoice number (floor). null if unset.
   getInvoiceStartNumber(fy: string): Promise<number | null>;
   setInvoiceStartNumber(fy: string, n: number): Promise<void>;
@@ -386,6 +392,20 @@ export interface InvoiceRecord {
   origPdfUrl: string; // Notion attachment URL for the seller's original PDF, else ""
   priceOverride: InvoicePriceOverride | null;
   lineItems?: InvoiceLineSnapshot[]; // frozen at issue time; absent on rows from before the snapshot existed
+}
+
+// One row in the Invoices tab's "eligible orders" table: a Shopify order that
+// can be invoiced (paid, or delivered per Notion) with its issued-invoice state.
+export interface EligibleInvoiceRow {
+  shopifyOrderId: string;
+  orderNumber: string;
+  customerName: string;
+  orderDate: string; // ISO
+  total: number;
+  basis: "Paid" | "Delivered"; // Paid = financial_status paid; Delivered = delivered, not paid (COD)
+  paymentMethod: "COD" | "Prepaid" | "";
+  invoiceNo: string; // "" when not yet issued
+  invoiceDate: string; // "" when not yet issued
 }
 
 // A wholesale invoice issued outside the tool (paper / other software),
