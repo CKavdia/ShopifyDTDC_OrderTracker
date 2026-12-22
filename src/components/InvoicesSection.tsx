@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { InvoiceRecord } from "@/lib/data/types";
+import { InvoiceRecord, EligibleInvoiceRow } from "@/lib/data/types";
 import { ManualInvoicePanel } from "@/components/ManualInvoicePanel";
 import { WholesaleUploadDialog } from "@/components/WholesaleUploadDialog";
 import {
@@ -96,6 +96,19 @@ export function InvoicesSection() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
+  // Eligible Shopify orders (paid, or delivered per Notion) for this FY —
+  // invoiced and not-yet-invoiced alike.
+  const [eligible, setEligible] = useState<EligibleInvoiceRow[]>([]);
+  const [eligibleMeta, setEligibleMeta] = useState<{
+    fyStart: string;
+    notIssued: number;
+    skippedNoShopify: number;
+  } | null>(null);
+  const [eligibleLoading, setEligibleLoading] = useState(true);
+  const [eligibleError, setEligibleError] = useState<string | null>(null);
+  const [eligibleQuery, setEligibleQuery] = useState("");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
   // Manual (non-Shopify) invoice form
   const [creating, setCreating] = useState(false);
 
@@ -114,6 +127,12 @@ export function InvoicesSection() {
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
   const [exporting, setExporting] = useState(false);
+
+  // Issue-all-pending (same run the Shopify sync does) + download-all ZIP
+  const [issuingAll, setIssuingAll] = useState(false);
+  const [issueMsg, setIssueMsg] = useState<string | null>(null);
+  const [zipping, setZipping] = useState(false);
+  const [zipGroup, setZipGroup] = useState<"month" | "quarter">("month");
 
   // GSTR-1 HSN summary (Excel)
   const [gstQuarter, setGstQuarter] = useState(DEFAULT_QUARTER);
@@ -158,6 +177,28 @@ export function InvoicesSection() {
     }
   }, []);
 
+  const loadEligible = useCallback(async () => {
+    setEligibleLoading(true);
+    setEligibleError(null);
+    try {
+      const res = await fetch("/api/invoices/eligible");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load eligible orders");
+      setEligible(data.rows || []);
+      setEligibleMeta({
+        fyStart: data.fyStart,
+        notIssued: data.notIssued ?? 0,
+        skippedNoShopify: data.skippedNoShopify ?? 0,
+      });
+    } catch (e) {
+      setEligibleError(
+        e instanceof Error ? e.message : "Failed to load eligible orders"
+      );
+    } finally {
+      setEligibleLoading(false);
+    }
+  }, []);
+
   const loadSettings = useCallback(async () => {
     try {
       const res = await fetch("/api/invoices/settings");
@@ -175,7 +216,41 @@ export function InvoicesSection() {
   useEffect(() => {
     load();
     loadSettings();
-  }, [load, loadSettings]);
+    loadEligible();
+  }, [load, loadSettings, loadEligible]);
+
+  // Download (mint-or-reuse) the invoice PDF for an eligible order. First-time
+  // minting renders via Puppeteer, so it can take a few seconds.
+  const downloadInvoice = async (row: EligibleInvoiceRow) => {
+    setDownloadingId(row.shopifyOrderId);
+    setEligibleError(null);
+    try {
+      const res = await fetch(`/api/invoices/${row.shopifyOrderId}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const match = /filename="([^"]+)"/.exec(
+        res.headers.get("Content-Disposition") || ""
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = match?.[1] || `${row.orderNumber}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      // The mint may have created a new ledger row — refresh both tables.
+      loadEligible();
+      load();
+    } catch (e) {
+      setEligibleError(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const saveStart = async () => {
     setStartMsg(null);
@@ -376,6 +451,73 @@ export function InvoicesSection() {
     setTimeout(() => setExportingGstr(false), 8000);
   };
 
+  // Mint ledger rows for every eligible order that has none (the same run the
+  // Shopify sync performs), surfacing per-order failures instead of a count.
+  const issueAll = async () => {
+    setIssuingAll(true);
+    setIssueMsg(null);
+    try {
+      const res = await fetch("/api/invoices/issue", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Issue failed");
+      await load();
+      await loadEligible();
+      setIssueMsg(
+        `Issued ${data.issued} new invoice${data.issued === 1 ? "" : "s"}, ${data.alreadyIssued} already had one.` +
+          (data.failed?.length ? ` ${data.failed.length} failed.` : "")
+      );
+      if (data.failed?.length) {
+        alert(`Some invoices could not be issued:\n${data.failed.join("\n")}`);
+      }
+    } catch (e) {
+      setIssueMsg(e instanceof Error ? e.message : "Issue failed");
+    } finally {
+      setIssuingAll(false);
+    }
+  };
+
+  // Download every ledger invoice as one ZIP, grouped by calendar month or
+  // GST quarter. Retail PDFs are re-rendered server-side, so this takes minutes.
+  const downloadAllZip = async () => {
+    const ok = window.confirm(
+      "This re-renders every retail PDF and fetches every wholesale PDF — a full financial year can take several minutes. Continue?"
+    );
+    if (!ok) return;
+    setZipping(true);
+    try {
+      const res = await fetch(`/api/invoices/download-all?group=${zipGroup}`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const match = /filename="([^"]+)"/.exec(
+        res.headers.get("Content-Disposition") || ""
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = match?.[1] || `invoices-${zipGroup}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      // Rows left out of the ZIP (no attachment / failed fetch or render).
+      const skipped = res.headers.get("X-Skipped-Invoices");
+      if (skipped) {
+        alert(
+          `Some invoices were left out of the ZIP:\n${decodeURIComponent(
+            skipped
+          )}`
+        );
+      }
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setZipping(false);
+    }
+  };
+
   const toggleFiled = async (inv: InvoiceRecord) => {
     // Optimistic flip; revert on failure.
     const filed = !inv.filed;
@@ -451,6 +593,14 @@ export function InvoicesSection() {
         i.customerName.toLowerCase().includes(q))
   );
 
+  const eq = eligibleQuery.trim().toLowerCase();
+  const eligibleFiltered = eligible.filter(
+    (r) =>
+      !eq ||
+      r.orderNumber.toLowerCase().includes(eq) ||
+      r.customerName.toLowerCase().includes(eq)
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -471,6 +621,45 @@ export function InvoicesSection() {
               className="h-9 pl-8 w-64 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
             />
           </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10 bg-transparent"
+            onClick={issueAll}
+            disabled={issuingAll || zipping}
+          >
+            {issuingAll ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            Issue all pending
+            {eligibleMeta && eligibleMeta.notIssued > 0
+              ? ` (${eligibleMeta.notIssued})`
+              : ""}
+          </Button>
+          <select
+            value={zipGroup}
+            onChange={(e) => setZipGroup(e.target.value as "month" | "quarter")}
+            className="h-9 rounded-md bg-zinc-800/60 border border-zinc-700/50 text-zinc-200 text-sm px-2"
+          >
+            <option value="month">By month</option>
+            <option value="quarter">By quarter</option>
+          </select>
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-blue-500/30 text-blue-300 hover:bg-blue-500/10 bg-transparent"
+            onClick={downloadAllZip}
+            disabled={zipping || issuingAll}
+          >
+            {zipping ? (
+              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+            )}
+            Download all (ZIP)
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -505,6 +694,10 @@ export function InvoicesSection() {
           </Button>
         </div>
       </div>
+
+      {issueMsg && (
+        <div className="text-xs text-zinc-400 px-1">{issueMsg}</div>
+      )}
 
       <ManualInvoicePanel
         visible={creating}
@@ -703,6 +896,150 @@ export function InvoicesSection() {
           {error}
         </div>
       )}
+
+      {/* Eligible orders — paid or delivered, this FY, invoiced or not */}
+      <div className="rounded-lg border border-zinc-800/60 overflow-hidden">
+        <div className="flex items-center justify-between gap-3 flex-wrap p-3 pb-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-zinc-200">
+              Eligible orders — paid or delivered
+            </h3>
+            <span className="text-xs text-zinc-500">
+              {eligibleMeta
+                ? `since ${fmtDate(eligibleMeta.fyStart)} · ${eligible.length} eligible · ${eligibleMeta.notIssued} not issued`
+                : ""}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Input
+              placeholder="Search order / customer"
+              value={eligibleQuery}
+              onChange={(e) => setEligibleQuery(e.target.value)}
+              className="h-8 w-56 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-zinc-700 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+              onClick={loadEligible}
+              disabled={eligibleLoading}
+            >
+              {eligibleLoading ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Refresh
+            </Button>
+          </div>
+        </div>
+        {eligibleError && (
+          <div className="mx-3 mb-2 rounded-lg border border-red-500/30 bg-red-500/5 p-2 text-sm text-red-400">
+            {eligibleError}
+          </div>
+        )}
+        <Table>
+          <TableHeader>
+            <TableRow className="border-zinc-800/60 hover:bg-transparent">
+              <TableHead className="text-zinc-400">Order</TableHead>
+              <TableHead className="text-zinc-400">Customer</TableHead>
+              <TableHead className="text-zinc-400">Date</TableHead>
+              <TableHead className="text-zinc-400">Basis</TableHead>
+              <TableHead className="text-zinc-400">Payment</TableHead>
+              <TableHead className="text-zinc-400 text-right">Total</TableHead>
+              <TableHead className="text-zinc-400">Invoice</TableHead>
+              <TableHead className="text-zinc-400 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {!eligibleLoading && eligibleFiltered.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={8} className="text-center text-zinc-500 py-8">
+                  {eligible.length === 0
+                    ? "No eligible orders — nothing paid or delivered yet this financial year."
+                    : "No eligible orders match your search."}
+                </TableCell>
+              </TableRow>
+            )}
+            {eligibleFiltered.map((row) => {
+              const issued = !!row.invoiceNo;
+              return (
+                <TableRow
+                  key={row.shopifyOrderId}
+                  className="border-zinc-800/40 hover:bg-zinc-800/40"
+                >
+                  <TableCell className="font-medium text-zinc-200 text-sm">
+                    {row.orderNumber}
+                  </TableCell>
+                  <TableCell className="text-zinc-300 text-sm">
+                    {row.customerName || "—"}
+                  </TableCell>
+                  <TableCell className="text-zinc-400 text-sm">
+                    {fmtDate(row.orderDate)}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <span
+                      className={
+                        row.basis === "Paid"
+                          ? "rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-300"
+                          : "rounded bg-zinc-500/15 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                      }
+                    >
+                      {row.basis}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-zinc-400 text-sm">
+                    {row.paymentMethod || "—"}
+                  </TableCell>
+                  <TableCell className="text-right text-zinc-300 text-sm">
+                    {inr(row.total)}
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {issued ? (
+                      <span className="text-zinc-300">
+                        {row.invoiceNo}
+                        <span className="block text-[11px] text-zinc-500">
+                          {fmtDate(row.invoiceDate)}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-zinc-500">Not issued</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-blue-500/30 text-blue-300 hover:bg-blue-500/10 bg-transparent"
+                      title={
+                        issued
+                          ? "Download this invoice again (same number)"
+                          : "Generate and download this invoice (mints the next number)"
+                      }
+                      disabled={downloadingId === row.shopifyOrderId}
+                      onClick={() => downloadInvoice(row)}
+                    >
+                      {downloadingId === row.shopifyOrderId ? (
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5 mr-1.5" />
+                      )}
+                      {issued ? "PDF" : "Download invoice"}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+        {eligibleMeta && eligibleMeta.skippedNoShopify > 0 && (
+          <p className="px-3 py-2 text-[11px] text-zinc-500 border-t border-zinc-800/60">
+            {eligibleMeta.skippedNoShopify} delivered order
+            {eligibleMeta.skippedNoShopify === 1 ? "" : "s"} without a Shopify
+            link not shown (no invoice can be generated).
+          </p>
+        )}
+      </div>
 
       <div className="flex items-center gap-1.5 flex-wrap">
         {(

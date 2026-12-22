@@ -38,6 +38,24 @@ export interface ExtraTracking {
   courier: string;
 }
 
+// One line of an order as Shopify reports it (fetched live via
+// /api/orders/[id]/line-items). `options` are the variant's selected choices
+// plus the line-item properties ("Top Size: 4XL", …); productHandle builds the
+// storefront product link; variantTitle is the merchant's variant label.
+export interface OrderLineItem {
+  title: string;
+  quantity: number;
+  variantTitle: string;
+  productHandle: string;
+  options: Array<{ name: string; value: string }>;
+}
+
+// One dated entry in an order's remark history (newest first when read back).
+export interface OrderRemarkEntry {
+  date: string; // YYYY-MM-DD
+  remark: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -75,6 +93,9 @@ export interface Order {
   weightGrams: number;
   shippingChargePaid: boolean;
   cancellationReason: string;
+  // Append-only remark history about order status (newest first). Stored in
+  // Notion as a JSON array in the "Remark" rich_text property.
+  remarks: OrderRemarkEntry[];
   whatsappSent: boolean;
   codConfirmationStatus: CodConfirmationStatus;
   whatsappFollowUpCount: number;
@@ -200,6 +221,8 @@ export interface DataProvider {
   ): Promise<void>;
   updateOrderWeight(orderId: string, weightGrams: number): Promise<void>;
   updateShippingChargePaid(orderId: string, paid: boolean): Promise<void>;
+  // Append a dated entry to the order's remark history.
+  addOrderRemark(orderId: string, remark: string): Promise<void>;
   updateRtoTracking(
     orderId: string,
     rtoTrackingNumber: string
@@ -271,6 +294,12 @@ export interface DataProvider {
   ): Promise<{ invoiceNo: string; reused: boolean }>;
   // List issued invoices (newest first) for the Invoices page.
   listInvoices(): Promise<InvoiceRecord[]>;
+  // Re-sort the unfiled invoices of a financial year so numbers follow date
+  // order (filed invoices stay frozen as anchors). Errors are per-row restamp
+  // failures — the walk itself never aborts them silently.
+  renumberInvoicesByDate(
+    fy: string
+  ): Promise<{ changed: RenumberChange[]; errors: string[] }>;
   // Per-FY starting invoice number (floor). null if unset.
   getInvoiceStartNumber(fy: string): Promise<number | null>;
   setInvoiceStartNumber(fy: string, n: number): Promise<void>;
@@ -386,6 +415,20 @@ export interface InvoiceRecord {
   origPdfUrl: string; // Notion attachment URL for the seller's original PDF, else ""
   priceOverride: InvoicePriceOverride | null;
   lineItems?: InvoiceLineSnapshot[]; // frozen at issue time; absent on rows from before the snapshot existed
+}
+
+// One row in the Invoices tab's "eligible orders" table: a Shopify order that
+// can be invoiced (paid, or delivered per Notion) with its issued-invoice state.
+export interface EligibleInvoiceRow {
+  shopifyOrderId: string;
+  orderNumber: string;
+  customerName: string;
+  orderDate: string; // ISO
+  total: number;
+  basis: "Paid" | "Delivered"; // Paid = financial_status paid; Delivered = delivered, not paid (COD)
+  paymentMethod: "COD" | "Prepaid" | "";
+  invoiceNo: string; // "" when not yet issued
+  invoiceDate: string; // "" when not yet issued
 }
 
 // A wholesale invoice issued outside the tool (paper / other software),

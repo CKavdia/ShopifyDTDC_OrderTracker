@@ -78,11 +78,15 @@ import { TrackingLink } from "@/components/TrackingLink";
 import { ManageTrackingDialog } from "@/components/ManageTrackingDialog";
 import { getShippingConfig, calculateShippingCharge } from "@/lib/shipping";
 import { COURIERS, trackingUrlFor } from "@/lib/couriers";
-import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable } from "@/lib/data/types";
+import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable, OrderLineItem } from "@/lib/data/types";
 
 // --- CONSTANTS ---
 const AUTO_REFRESH_INTERVAL = 30 * 60 * 1000; // 30 minutes
 const SHOPIFY_STORE_URL = process.env.NEXT_PUBLIC_SHOPIFY_STORE_URL || "";
+// Public storefront domain shown to customers (WhatsApp messages, product
+// links). The myshopify.com admin domain works too, but the branded domain
+// reads better; override with NEXT_PUBLIC_STOREFRONT_URL.
+const STOREFRONT_URL = process.env.NEXT_PUBLIC_STOREFRONT_URL || "urbannaari.co.in";
 const DEFAULT_DELAYED_THRESHOLD_DAYS = 7;
 
 type Tab = "orders" | "influencer" | "abandoned" | "analytics" | "invoices";
@@ -136,18 +140,37 @@ Thank you! ${E.heart}
 -- Team UrbanNaari`;
 }
 
+function lineItemsToText(items: OrderLineItem[]): string {
+  return items
+    .map((li) => {
+      // Full chosen details for the confirmation message; fall back to the
+      // merchant's variant label when a product has no options.
+      const details = (li.options || [])
+        .map((o) => `${o.name}: ${o.value}`)
+        .join(" · ");
+      const detailText = details
+        ? ` (${details})`
+        : li.variantTitle
+          ? ` (${li.variantTitle})`
+          : "";
+      let line = `- ${li.title}${detailText} x ${li.quantity}`;
+      // Product link on its own line — WhatsApp auto-links it, so the
+      // customer can open the product page directly from the message.
+      if (li.productHandle) {
+        line += `\nhttps://${STOREFRONT_URL}/products/${li.productHandle}`;
+      }
+      return line;
+    })
+    .join("\n");
+}
+
 async function fetchLineItemsText(orderId: string): Promise<string | null> {
   try {
     const res = await fetch(`/api/orders/${orderId}/line-items`);
     if (!res.ok) return null;
     const data = await res.json();
     if (!data?.lineItems) return null;
-    return data.lineItems
-      .map((li: { title: string; quantity: number; variantTitle: string }) => {
-        const size = li.variantTitle ? ` (${li.variantTitle})` : "";
-        return `- ${li.title}${size} x ${li.quantity}`;
-      })
-      .join("\n");
+    return lineItemsToText(data.lineItems as OrderLineItem[]);
   } catch {
     return null;
   }
@@ -894,7 +917,8 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [manageTrackingOrder, setManageTrackingOrder] = useState<Order | null>(null);
   const [trackingMenuFor, setTrackingMenuFor] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
-  const [cachedLineItems, setCachedLineItems] = useState<Record<string, string>>({});
+  const [cachedLineItems, setCachedLineItems] = useState<Record<string, OrderLineItem[]>>({});
+  const [remarkInputs, setRemarkInputs] = useState<Record<string, string>>({});
 
   const handleExpandOrder = useCallback((orderId: string, isExpanded: boolean) => {
     if (isExpanded) {
@@ -902,24 +926,51 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
       return;
     }
     setExpandedId(orderId);
-    // Pre-fetch line items in background for WhatsApp message
+    // Pre-fetch line items in background for the order-details panel and WhatsApp message
     if (!cachedLineItems[orderId]) {
       fetch(`/api/orders/${orderId}/line-items`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.lineItems) {
-            const text = data.lineItems
-              .map((li: { title: string; quantity: number; variantTitle: string }) => {
-                const size = li.variantTitle ? ` (${li.variantTitle})` : "";
-                return `- ${li.title}${size} x ${li.quantity}`;
-              })
-              .join("\n");
-            setCachedLineItems((prev) => ({ ...prev, [orderId]: text }));
+            setCachedLineItems((prev) => ({
+              ...prev,
+              [orderId]: data.lineItems as OrderLineItem[],
+            }));
           }
         })
         .catch(() => {}); // Silent — items will be fetched again if needed
     }
   }, [cachedLineItems]);
+
+  const handleAddRemark = async (orderId: string) => {
+    const remark = (remarkInputs[orderId] ?? "").trim();
+    if (!remark) return;
+    setActionLoading(`remark-${orderId}`);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/remark`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ remark }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        alert(`Remark save failed: ${json?.error || res.statusText}`);
+        return;
+      }
+      // Prepend the dated entry locally so the history shows immediately
+      const orderEl = orders.find((o) => o.id === orderId);
+      if (orderEl) {
+        orderEl.remarks = [
+          { date: new Date().toISOString().slice(0, 10), remark },
+          ...orderEl.remarks,
+        ];
+      }
+      setRemarkInputs((prev) => ({ ...prev, [orderId]: "" }));
+      onOrderUpdated?.();
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   if (orders.length === 0) {
     return (
@@ -1270,7 +1321,7 @@ Thank you for shopping with us! ${E.heart}
 
   const handleWhatsAppConfirmation = async (order: Order) => {
     const phone = normalizeWhatsAppPhone(order.customerPhone);
-    const itemsText = cachedLineItems[order.id] || "";
+    const itemsText = lineItemsToText(cachedLineItems[order.id] || []);
     const message = buildCodConfirmationMessage(order, itemsText);
     window.open(buildWhatsAppUrl(phone, message));
 
@@ -1667,6 +1718,15 @@ Thank you! ${E.heart}
                           {order.customerPhone}
                         </a>
                       )}
+                      {order.remarks.length > 0 && order.remarks[0].remark && (
+                        <p
+                          className="text-xs text-zinc-400 mt-1 flex items-center gap-1 max-w-[240px] truncate"
+                          title={order.remarks[0].remark}
+                        >
+                          <PencilLine className="h-3 w-3 shrink-0 text-zinc-500" />
+                          {order.remarks[0].remark}
+                        </p>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="hidden md:table-cell text-sm text-zinc-400">
@@ -1713,6 +1773,71 @@ Thank you! ${E.heart}
                             <Download className="h-3.5 w-3.5 mr-1.5" />
                             Download Invoice
                           </Button>
+                        </div>
+                        {/* Order items with size — for order-confirmation calls */}
+                        <div className="mb-4 rounded-lg bg-zinc-800/40 border border-zinc-700/50 px-4 py-3">
+                          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
+                            <ShoppingCart className="h-3.5 w-3.5" />
+                            Order Items
+                            <span className="text-zinc-600 normal-case tracking-normal">
+                              (confirm size with customer before shipping)
+                            </span>
+                          </p>
+                          {cachedLineItems[order.id] === undefined ? (
+                            <p className="text-xs text-zinc-500">Loading items…</p>
+                          ) : cachedLineItems[order.id].length === 0 ? (
+                            <p className="text-xs text-zinc-500">No items</p>
+                          ) : (
+                            <ul className="space-y-1.5">
+                              {cachedLineItems[order.id].map((li, idx) => (
+                                <li
+                                  key={`${li.title}-${li.variantTitle}-${idx}`}
+                                  className="text-sm text-zinc-300"
+                                >
+                                  {li.productHandle ? (
+                                    <a
+                                      href={`https://${STOREFRONT_URL}/products/${li.productHandle}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-medium text-zinc-200 hover:text-blue-300 hover:underline inline-flex items-center gap-1"
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
+                                      {li.title}
+                                      <ExternalLink className="h-3 w-3 text-zinc-500" />
+                                    </a>
+                                  ) : (
+                                    <span className="font-medium">{li.title}</span>
+                                  )}
+                                  <span className="text-xs text-zinc-500 ml-2">
+                                    × {li.quantity}
+                                  </span>
+                                  {li.options?.length > 0 ? (
+                                    <span className="text-xs text-zinc-400 block mt-0.5">
+                                      {li.options.map((o, i) => (
+                                        <span key={`${o.name}-${i}`}>
+                                          {i > 0 && (
+                                            <span className="text-zinc-600 mx-1.5">
+                                              ·
+                                            </span>
+                                          )}
+                                          <span className="text-zinc-500">
+                                            {o.name}:
+                                          </span>{" "}
+                                          <span className="text-zinc-200">
+                                            {o.value}
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </span>
+                                  ) : li.variantTitle ? (
+                                    <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                      {li.variantTitle}
+                                    </span>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </div>
                         {/* Assign tracking for unfulfilled orders */}
                         {order.deliveryStatus === "Unfulfilled" && (
@@ -2655,6 +2780,71 @@ Thank you! ${E.heart}
                           </div>
                         )}
 
+                        {/* Remark — dated note history about order status */}
+                        <div className="mb-4">
+                          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
+                            <PencilLine className="h-3.5 w-3.5" />
+                            Remarks
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              placeholder="Add a remark about this order's status…"
+                              className="h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 placeholder:text-zinc-600 flex-1"
+                              value={remarkInputs[order.id] ?? ""}
+                              onChange={(e) =>
+                                setRemarkInputs((prev) => ({
+                                  ...prev,
+                                  [order.id]: e.target.value,
+                                }))
+                              }
+                              onClick={(e) => e.stopPropagation()}
+                              onKeyDown={(e) => {
+                                e.stopPropagation();
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                  handleAddRemark(order.id);
+                                }
+                              }}
+                            />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="border-blue-500/30 text-blue-300 hover:bg-blue-500/10 bg-transparent"
+                              disabled={
+                                actionLoading === `remark-${order.id}` ||
+                                !(remarkInputs[order.id] ?? "").trim()
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddRemark(order.id);
+                              }}
+                            >
+                              {actionLoading === `remark-${order.id}` ? (
+                                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                              ) : (
+                                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                              )}
+                              Add
+                            </Button>
+                          </div>
+                          {order.remarks.length > 0 && (
+                            <div className="mt-2 space-y-1.5">
+                              {order.remarks.map((r, idx) => (
+                                <div
+                                  key={`${r.date}-${idx}`}
+                                  className="text-xs leading-relaxed"
+                                >
+                                  <span className="text-zinc-500">
+                                    {r.date || "—"}
+                                  </span>
+                                  <span className="text-zinc-300 ml-2">
+                                    {r.remark}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
                         {/* Courier Journey Toggle */}
                         <div className="border-t border-zinc-700/60 pt-3 mt-2">
                           <button
@@ -3036,9 +3226,19 @@ export default function DashboardCommandCenter() {
       const res = await fetch("/api/shopify/sync", { method: "POST" });
       const data = await res.json();
       if (data.success) {
+        const issuedTxt = data.invoicesIssued
+          ? ` · ${data.invoicesIssued} invoice${data.invoicesIssued === 1 ? "" : "s"} issued`
+          : "";
+        const failures: string[] = data.invoiceIssueFailed || [];
+        const failedTxt = failures.length
+          ? ` · ${failures.length} invoice${failures.length === 1 ? "" : "s"} failed: ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? "…" : ""}`
+          : "";
+        const issueErr = data.invoiceIssueError
+          ? ` · invoice issue failed: ${data.invoiceIssueError}`
+          : "";
         setMessage({
-          type: "success",
-          text: `Synced ${data.synced} fulfilled + ${data.unfulfilled || 0} unfulfilled orders${data.cancelled ? ` (${data.cancelled} cancelled)` : ""} from Shopify`,
+          type: data.invoiceIssueError ? "error" : "success",
+          text: `Synced ${data.synced} fulfilled + ${data.unfulfilled || 0} unfulfilled orders${data.cancelled ? ` (${data.cancelled} cancelled)` : ""} from Shopify${issuedTxt}${failedTxt}${issueErr}`,
         });
         fetchOrders();
 
