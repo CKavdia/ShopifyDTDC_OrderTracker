@@ -299,6 +299,15 @@ export async function parseInvoicePdf(buffer: Buffer): Promise<ParsedInvoice> {
     const v = parseFloat(s.replace(/,/g, ""));
     return Number.isFinite(v) ? v : 0;
   };
+  // Full GST rate implied by the row's own amounts (tax / taxable x 100),
+  // falling back to the printed rate when the taxable value can't support the
+  // division. Tally prints per-head rates on intra-state rows, so the printed
+  // 9% on a CGST 9% + SGST 9% line is really 18%.
+  const fullRate = (taxable: number, tax: number, printed: number) => {
+    if (taxable <= 0) return printed;
+    const r = Math.round((tax / taxable) * 100 * 100) / 100;
+    return r >= 0 && r <= 50 ? r : printed;
+  };
   // Intra-state rows print a second Rate/Amt pair (CGST + SGST side by side)
   // before the line total — captured (groups 9/10) so the caller can split the
   // tax between CGST and SGST instead of booking it as IGST.
@@ -311,11 +320,23 @@ export async function parseInvoicePdf(buffer: Buffer): Promise<ParsedInvoice> {
   const TITLE_STOP =
     /^(Total\b|Amount Chargeable|GST Summary|Continued|Page \d+ of \d+|--|Tax Invoice\b|S\.|No\.|Item Code|Price|Taxable|Value|IGST|Rate Amt|\( Incl GST\)|HSN|Qty|Unit|Delivery Note|Reference No|Buyer's Order|Dispatch|Terms of)/i;
   const ROW_START = /^\d{1,3}[ \t]+(?:\S{1,24}[ \t]+)?\d{4,8}[ \t]+[\d,]/;
+  // A goods row's tax must reconcile with its own taxable value and rate:
+  // tax head = taxable x rate/100 (Tally prints the per-head amount for
+  // intra-state rows, IGST for inter-state ones). A service row whose columns
+  // the extractor mangled still fits GOODS_ROW's digit shapes but fails this
+  // check — reject it there so it falls through to SERVICE_ROW. Without the
+  // check, the taxable value lands in the qty column and a tax head in the
+  // taxable column (UN/2026-27/00144 shipped 169.49 "pieces").
+  const taxReconciles = (taxable: number, rate: number, taxHead: number) =>
+    taxable > 0 &&
+    Math.abs(taxHead - (taxable * rate) / 100) <=
+      Math.max(0.06, taxable * 0.005);
   const raw = text.split(/\r?\n/);
   const items: ParsedItem[] = [];
   for (let i = 0; i < raw.length; i++) {
     let m = raw[i].match(GOODS_ROW);
     let isService = false;
+    if (m && !taxReconciles(num2(m[6]), num2(m[7]), num2(m[8]))) m = null;
     if (!m) {
       m = raw[i].match(SERVICE_ROW);
       isService = true;
@@ -337,32 +358,39 @@ export async function parseInvoicePdf(buffer: Buffer): Promise<ParsedInvoice> {
     if (isService) {
       // Groups: 1 sno, 2 hsn, 3 taxable, 4 gst rate, 5 tax amt,
       // 6/7 second pair (intra only), 8 line total, 9 title.
+      const taxableValue = num2(m[3]);
+      const taxAmount = num2(m[5]) + num2(m[7] ?? "0");
       items.push({
         title,
         hsn: m[2],
         isService,
         intra: m[6] != null,
         qty: null,
-        rate: num2(m[4]),
-        taxableValue: num2(m[3]),
+        // Tally prints the per-head rate on intra-state rows (9% = CGST) —
+        // carry the full rate the amounts imply (tax / taxable) so the GSTR-1
+        // summary groups under 18, not 9.
+        rate: fullRate(taxableValue, taxAmount, num2(m[4])),
+        taxableValue,
         // Intra-state rows print CGST and SGST side by side — the line's tax
         // is the sum of both amounts, not the first one alone.
-        taxAmount: num2(m[5]) + num2(m[7] ?? "0"),
+        taxAmount,
         lineTotal: num2(m[8]),
       });
     } else {
       // Groups: 1 sno, 2 hsn, 3 qty, 4 unit price, 5 disc % (optional),
       // 6 taxable, 7 gst rate, 8 tax amt, 9/10 second pair (intra only),
       // 11 line total, 12 title.
+      const taxableValue = num2(m[6]);
+      const taxAmount = num2(m[8]) + num2(m[10] ?? "0");
       items.push({
         title,
         hsn: m[2],
         isService,
         intra: m[9] != null,
         qty: num2(m[3]),
-        rate: num2(m[7]),
-        taxableValue: num2(m[6]),
-        taxAmount: num2(m[8]) + num2(m[10] ?? "0"),
+        rate: fullRate(taxableValue, taxAmount, num2(m[7])),
+        taxableValue,
+        taxAmount,
         lineTotal: num2(m[11]),
       });
     }
