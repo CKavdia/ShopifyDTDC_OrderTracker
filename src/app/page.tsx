@@ -149,7 +149,13 @@ function lineItemsToText(items: OrderLineItem[]): string {
         : li.variantTitle
           ? ` (${li.variantTitle})`
           : "";
-      return `- ${li.title}${detailText} x ${li.quantity}`;
+      let line = `- ${li.title}${detailText} x ${li.quantity}`;
+      // Product link on its own line — WhatsApp auto-links it, so the
+      // customer can open the product page directly from the message.
+      if (li.productHandle && SHOPIFY_STORE_URL) {
+        line += `\nhttps://${SHOPIFY_STORE_URL}/products/${li.productHandle}`;
+      }
+      return line;
     })
     .join("\n");
 }
