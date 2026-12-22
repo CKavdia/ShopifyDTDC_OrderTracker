@@ -2216,8 +2216,8 @@ Thank you! ${E.heart}
 
                         {/* Shipping address */}
                         {order.shippingAddress && (
-                          <p className="text-xs text-zinc-400 mb-4 flex items-start gap-1.5">
-                            <MapPin className="h-3 w-3 mt-0.5 shrink-0" />
+                          <p className="text-[17px] text-zinc-400 mb-4 flex items-start gap-1.5">
+                            <MapPin className="h-4 w-4 mt-0.5 shrink-0" />
                             {order.shippingAddress}
                           </p>
                         )}
