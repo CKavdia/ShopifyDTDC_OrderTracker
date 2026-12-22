@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
       compression: "DEFLATE",
     });
     const fy = financialYear(new Date());
-    return new NextResponse(buf, {
+    return new NextResponse(new Uint8Array(buf), {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
