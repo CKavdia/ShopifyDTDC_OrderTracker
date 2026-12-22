@@ -15,6 +15,7 @@ import {
   InvoiceLineSnapshot,
   WholesaleInvoiceInput,
   RenumberChange,
+  WholesaleShipment,
 } from "./types";
 import { parseInvoicePdf, parsedItemsToSnapshot } from "../invoice/parse";
 import { compressPdfForUpload } from "../invoice/compress.server";
@@ -54,6 +55,193 @@ let rtoFollowUpPropertyCreated = false;
 let ofdWhatsappPropertyCreated = false;
 let additionalTrackingPropertyCreated = false;
 let remarkPropertyCreated = false;
+let cachedWholesaleDbId: string | null = null;
+let wholesaleDbMigrated = false;
+
+// Wholesale Shipments database — found among the page's child databases by
+// title, or created on first use so no separate setup script is needed.
+async function getWholesaleDatabaseId(): Promise<string> {
+  if (cachedWholesaleDbId) return cachedWholesaleDbId;
+  const pageId = process.env.NOTION_PAGE_ID!;
+  const res = await fetch(
+    `${NOTION_API}/blocks/${pageId}/children?page_size=100`,
+    { headers: headers() }
+  );
+  const data = await res.json();
+
+  for (const block of data.results || []) {
+    if (
+      block.type === "child_database" &&
+      block.child_database?.title === "Wholesale Shipments"
+    ) {
+      cachedWholesaleDbId = block.id;
+      return block.id;
+    }
+  }
+
+  const createRes = await fetch(`${NOTION_API}/databases`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({
+      parent: { type: "page_id", page_id: pageId },
+      title: [{ text: { content: "Wholesale Shipments" } }],
+      properties: {
+        "Customer Name": { title: {} },
+        "Phone Number": { rich_text: {} },
+        "Shipping Address": { rich_text: {} },
+        "Destination City": { rich_text: {} },
+        "Destination Pincode": { rich_text: {} },
+        "Tracking Number": { rich_text: {} },
+        "Courier Partner": {
+          select: { options: [{ name: "DTDC", color: "blue" }] },
+        },
+        "Weight (g)": { number: {} },
+        "Delivery Status": {
+          select: {
+            options: [
+              { name: "Booked", color: "yellow" },
+              { name: "Picked Up", color: "yellow" },
+              { name: "In Transit", color: "blue" },
+              { name: "At Destination", color: "orange" },
+              { name: "Out for Delivery", color: "orange" },
+              { name: "Delivered", color: "green" },
+              { name: "Undelivered", color: "red" },
+              { name: "RTO", color: "purple" },
+              { name: "RTO Confirmed", color: "purple" },
+              { name: "RTO Received", color: "purple" },
+              { name: "Cancelled", color: "gray" },
+            ],
+          },
+        },
+        "Origin City": { rich_text: {} },
+        "Expected Delivery": { date: {} },
+        "Delivered Date": { date: {} },
+        "Receiver Name": { rich_text: {} },
+        "Reason Code": { rich_text: {} },
+        "Reason Description": { rich_text: {} },
+        "Attempt Count": { number: {} },
+        "Worker Mobile": { rich_text: {} },
+        "Last Updated": { date: {} },
+        "Created At": { date: {} },
+        "Tracking Timeline": { rich_text: {} },
+        "Remark": { rich_text: {} },
+        "WhatsApp Sent": { checkbox: {} },
+        "WhatsApp Follow-Up Count": { number: {} },
+        "WhatsApp Last Follow-Up": { rich_text: {} },
+      },
+    }),
+  });
+  if (!createRes.ok) {
+    const body = await createRes.text();
+    throw new Error(
+      `Failed to create Wholesale Shipments database (${createRes.status}): ${body.slice(0, 200)}`
+    );
+  }
+  cachedWholesaleDbId = (await createRes.json()).id as string;
+  return cachedWholesaleDbId;
+}
+
+// Wholesale properties not in the initial schema (added later, or for rows
+// created before remark/WhatsApp support existed).
+async function ensureWholesaleDbProperties(databaseId: string) {
+  if (wholesaleDbMigrated) return;
+  try {
+    await fetch(`${NOTION_API}/databases/${databaseId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Remark": { rich_text: {} },
+          "WhatsApp Sent": { checkbox: {} },
+          "WhatsApp Follow-Up Count": { number: {} },
+          "WhatsApp Last Follow-Up": { rich_text: {} },
+          "Weight (g)": { number: {} },
+        },
+      }),
+    });
+  } catch {
+    // Properties may already exist
+  }
+  wholesaleDbMigrated = true;
+}
+
+function parseWholesaleShipment(page: Record<string, unknown>): WholesaleShipment {
+  const props = page.properties as Record<string, unknown>;
+
+  const getText = (prop: unknown): string => {
+    const p = prop as { rich_text?: Array<{ plain_text: string }> };
+    return p?.rich_text?.map(b => b.plain_text).join("") || "";
+  };
+
+  const getTitle = (prop: unknown): string => {
+    const p = prop as { title?: Array<{ plain_text: string }> };
+    return p?.title?.[0]?.plain_text || "";
+  };
+
+  const getDate = (prop: unknown): string => {
+    const p = prop as { date?: { start: string } | null };
+    return p?.date?.start || "";
+  };
+
+  const getSelect = (prop: unknown): string => {
+    const p = prop as { select?: { name: string } | null };
+    return p?.select?.name || "";
+  };
+
+  let timeline: TrackingEvent[] = [];
+  const timelineStr = getText(props["Tracking Timeline"]);
+  if (timelineStr) {
+    try {
+      timeline = JSON.parse(timelineStr);
+    } catch {
+      timeline = [];
+    }
+  }
+
+  let remarks: Array<{ date: string; remark: string }> = [];
+  const remarkStr = getText(props["Remark"]);
+  if (remarkStr) {
+    try {
+      const parsed = JSON.parse(remarkStr);
+      if (Array.isArray(parsed)) {
+        remarks = parsed.filter(
+          (e): e is { date: string; remark: string } =>
+            e && typeof e.remark === "string"
+        );
+      }
+    } catch {
+      remarks = [{ date: "", remark: remarkStr }];
+    }
+  }
+
+  return {
+    id: (page as { id: string }).id,
+    customerName: getTitle(props["Customer Name"]) || "Untitled",
+    customerPhone: getText(props["Phone Number"]),
+    shippingAddress: getText(props["Shipping Address"]),
+    destinationCity: getText(props["Destination City"]),
+    destinationPincode: getText(props["Destination Pincode"]),
+    trackingNumber: getText(props["Tracking Number"]),
+    courierPartner: getSelect(props["Courier Partner"]),
+    weightGrams: (props["Weight (g)"] as { number?: number | null } | undefined)?.number ?? 0,
+    deliveryStatus: (getSelect(props["Delivery Status"]) || "Booked") as DeliveryStatus,
+    originCity: getText(props["Origin City"]),
+    expectedDeliveryDate: getDate(props["Expected Delivery"]),
+    deliveredDate: getDate(props["Delivered Date"]),
+    receiverName: getText(props["Receiver Name"]),
+    reasonCode: getText(props["Reason Code"]),
+    reasonDesc: getText(props["Reason Description"]),
+    attemptCount: (props["Attempt Count"] as { number?: number | null } | undefined)?.number ?? 0,
+    workerMobile: getText(props["Worker Mobile"]),
+    lastUpdated: getDate(props["Last Updated"]),
+    createdAt: getDate(props["Created At"]),
+    trackingTimeline: timeline,
+    remarks,
+    whatsappSent: (props["WhatsApp Sent"] as { checkbox?: boolean } | undefined)?.checkbox || false,
+    whatsappFollowUpCount: (props["WhatsApp Follow-Up Count"] as { number?: number | null } | undefined)?.number ?? 0,
+    whatsappLastFollowUpDate: getText(props["WhatsApp Last Follow-Up"]),
+  };
+}
 
 async function ensureAdditionalTrackingProperty(databaseId: string) {
   if (additionalTrackingPropertyCreated) return;
@@ -1651,6 +1839,283 @@ export const notionProvider: DataProvider = {
         `Notion updateInfluencerShippingChargePaid failed for ${shipmentId}: ${res.status}`,
         errorBody
       );
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  // Wholesale (B2B) shipments
+  async getWholesaleShipments(): Promise<WholesaleShipment[]> {
+    const databaseId = await getWholesaleDatabaseId();
+    const sorts = [{ property: "Created At", direction: "descending" }];
+    const results = await queryDatabase(databaseId, undefined, sorts);
+    return results.map((page) => parseWholesaleShipment(page));
+  },
+
+  async createWholesaleShipment(input: {
+    customerName: string;
+    customerPhone: string;
+    shippingAddress: string;
+    destinationCity: string;
+    destinationPincode: string;
+    trackingNumber?: string;
+    courierPartner?: string;
+    weightGrams: number;
+  }): Promise<WholesaleShipment> {
+    const databaseId = await getWholesaleDatabaseId();
+    await ensureWholesaleDbProperties(databaseId);
+    const now = new Date().toISOString().split("T")[0];
+
+    const properties: Record<string, unknown> = {
+      "Customer Name": {
+        title: [{ text: { content: input.customerName || "Untitled" } }],
+      },
+      "Phone Number": {
+        rich_text: [{ text: { content: input.customerPhone || "" } }],
+      },
+      "Shipping Address": {
+        rich_text: [{ text: { content: input.shippingAddress || "" } }],
+      },
+      "Destination City": {
+        rich_text: [{ text: { content: input.destinationCity || "" } }],
+      },
+      "Destination Pincode": {
+        rich_text: [{ text: { content: input.destinationPincode || "" } }],
+      },
+      "Weight (g)": { number: input.weightGrams > 0 ? input.weightGrams : null },
+      "Courier Partner": {
+        select: { name: input.courierPartner || "DTDC" },
+      },
+      "Delivery Status": { select: { name: "Booked" } },
+      "Created At": { date: { start: now } },
+      "Last Updated": { date: { start: now } },
+    };
+
+    if (input.trackingNumber) {
+      properties["Tracking Number"] = {
+        rich_text: [{ text: { content: input.trackingNumber } }],
+      };
+    }
+
+    const res = await fetch(`${NOTION_API}/pages`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        parent: { database_id: databaseId },
+        properties,
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion create wholesale shipment failed: ${res.status}`, errorBody);
+      throw new Error(`Notion create failed: ${res.status}`);
+    }
+    return parseWholesaleShipment(await res.json());
+  },
+
+  async updateWholesaleTracking(
+    shipmentId: string,
+    data: {
+      deliveryStatus: DeliveryStatus;
+      originCity: string;
+      expectedDeliveryDate: string;
+      deliveredDate: string;
+      receiverName: string;
+      reasonCode: string;
+      reasonDesc: string;
+      attemptCount: number;
+      workerMobile: string;
+      lastUpdated: string;
+      trackingTimeline: TrackingEvent[];
+    }
+  ): Promise<void> {
+    await ensureDtdcFieldProperties(await getWholesaleDatabaseId(), false);
+
+    const timelineStr = JSON.stringify(data.trackingTimeline);
+    const properties: Record<string, unknown> = {
+      "Delivery Status": { select: { name: data.deliveryStatus } },
+      "Origin City": {
+        rich_text: [{ text: { content: data.originCity } }],
+      },
+      "Receiver Name": {
+        rich_text: [{ text: { content: data.receiverName } }],
+      },
+      "Reason Code": {
+        rich_text: [{ text: { content: data.reasonCode } }],
+      },
+      "Reason Description": {
+        rich_text: [{ text: { content: data.reasonDesc } }],
+      },
+      "Attempt Count": { number: data.attemptCount || null },
+      "Worker Mobile": {
+        rich_text: [{ text: { content: data.workerMobile } }],
+      },
+      "Last Updated": { date: { start: data.lastUpdated } },
+      "Tracking Timeline": {
+        rich_text: toRichTextBlocks(timelineStr),
+      },
+    };
+
+    if (data.expectedDeliveryDate) {
+      properties["Expected Delivery"] = {
+        date: { start: data.expectedDeliveryDate },
+      };
+    }
+    if (data.deliveredDate) {
+      properties["Delivered Date"] = {
+        date: { start: data.deliveredDate },
+      };
+    }
+
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({ properties }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion updateWholesaleTracking failed for ${shipmentId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateWholesaleTrackingNumber(
+    shipmentId: string,
+    trackingNumber: string,
+    courierPartner: string = "DTDC"
+  ): Promise<void> {
+    const now = new Date().toISOString().split("T")[0];
+    const properties: Record<string, unknown> = {
+      "Last Updated": { date: { start: now } },
+    };
+    if (trackingNumber) {
+      properties["Tracking Number"] = {
+        rich_text: [{ text: { content: trackingNumber } }],
+      };
+      properties["Courier Partner"] = { select: { name: courierPartner || "DTDC" } };
+    }
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({ properties }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Failed to update wholesale tracking number: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateWholesaleWeight(shipmentId: string, weightGrams: number): Promise<void> {
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Weight (g)": { number: weightGrams > 0 ? weightGrams : null },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion updateWholesaleWeight failed for ${shipmentId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async addWholesaleRemark(shipmentId: string, remark: string): Promise<void> {
+    await ensureWholesaleDbProperties(await getWholesaleDatabaseId());
+
+    const existing = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      headers: headers(),
+    });
+    let currentRemarks: Array<{ date: string; remark: string }> = [];
+    if (existing.ok) {
+      const page = await existing.json();
+      const props = page.properties as Record<string, unknown>;
+      const raw = (props["Remark"] as { rich_text?: Array<{ plain_text: string }> } | undefined)
+        ?.rich_text?.map((b) => b.plain_text).join("") || "";
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) currentRemarks = parsed;
+        } catch {
+          currentRemarks = [{ date: "", remark: raw }];
+        }
+      }
+    }
+
+    currentRemarks.unshift({
+      date: new Date().toISOString().split("T")[0],
+      remark,
+    });
+
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Remark": {
+            rich_text: toRichTextBlocks(JSON.stringify(currentRemarks)),
+          },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion addWholesaleRemark failed for ${shipmentId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async markWholesaleWhatsAppSent(shipmentId: string): Promise<void> {
+    await ensureWholesaleDbProperties(await getWholesaleDatabaseId());
+
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "WhatsApp Sent": { checkbox: true },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion markWholesaleWhatsAppSent failed for ${shipmentId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async recordWholesaleWhatsAppFollowUp(shipmentId: string): Promise<void> {
+    await ensureWholesaleDbProperties(await getWholesaleDatabaseId());
+
+    const page = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      headers: headers(),
+    });
+    let currentCount = 0;
+    if (page.ok) {
+      const body = await page.json();
+      currentCount =
+        (body.properties as Record<string, unknown>)["WhatsApp Follow-Up Count"] !== undefined
+          ? ((body.properties["WhatsApp Follow-Up Count"] as { number?: number | null }).number ?? 0)
+          : 0;
+    }
+
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "WhatsApp Follow-Up Count": { number: currentCount + 1 },
+          "WhatsApp Last Follow-Up": {
+            rich_text: [{ text: { content: new Date().toISOString() } }],
+          },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion recordWholesaleWhatsAppFollowUp failed for ${shipmentId}: ${res.status}`, errorBody);
       throw new Error(`Notion update failed: ${res.status}`);
     }
   },

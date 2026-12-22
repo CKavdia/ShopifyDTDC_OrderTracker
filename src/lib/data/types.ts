@@ -335,6 +335,74 @@ export interface DataProvider {
   // face): backfills GSTIN/HSN from the seller's original when missing, moves
   // the original to "Original PDF", and attaches ours to "Invoice PDF".
   regenerateWholesalePdf(pageId: string): Promise<{ invoiceNo: string }>;
+  // Wholesale (B2B) shipments — manual entry, tracked like influencer
+  // shipments but with parcel weight edited in kg.
+  getWholesaleShipments(): Promise<WholesaleShipment[]>;
+  createWholesaleShipment(input: {
+    customerName: string;
+    customerPhone: string;
+    shippingAddress: string;
+    destinationCity: string;
+    destinationPincode: string;
+    trackingNumber?: string;
+    courierPartner?: string;
+    weightGrams: number;
+  }): Promise<WholesaleShipment>;
+  updateWholesaleTracking(
+    shipmentId: string,
+    data: {
+      deliveryStatus: DeliveryStatus;
+      originCity: string;
+      expectedDeliveryDate: string;
+      deliveredDate: string;
+      receiverName: string;
+      reasonCode: string;
+      reasonDesc: string;
+      attemptCount: number;
+      workerMobile: string;
+      lastUpdated: string;
+      trackingTimeline: TrackingEvent[];
+    }
+  ): Promise<void>;
+  updateWholesaleTrackingNumber(
+    shipmentId: string,
+    trackingNumber: string,
+    courierPartner?: string
+  ): Promise<void>;
+  updateWholesaleWeight(shipmentId: string, weightGrams: number): Promise<void>;
+  addWholesaleRemark(shipmentId: string, remark: string): Promise<void>;
+  markWholesaleWhatsAppSent(shipmentId: string): Promise<void>;
+  recordWholesaleWhatsAppFollowUp(shipmentId: string): Promise<void>;
+}
+
+// One wholesale (B2B) parcel, entered manually — wholesale orders are not in
+// Shopify. Weight is stored in grams like retail orders but edited in kg.
+export interface WholesaleShipment {
+  id: string; // Notion page ID
+  customerName: string;
+  customerPhone: string;
+  shippingAddress: string;
+  destinationCity: string;
+  destinationPincode: string;
+  trackingNumber: string;
+  courierPartner: string;
+  weightGrams: number;
+  deliveryStatus: DeliveryStatus;
+  originCity: string;
+  expectedDeliveryDate: string;
+  deliveredDate: string;
+  receiverName: string;
+  reasonCode: string;
+  reasonDesc: string;
+  attemptCount: number;
+  workerMobile: string;
+  lastUpdated: string;
+  createdAt: string;
+  trackingTimeline: TrackingEvent[];
+  remarks: OrderRemarkEntry[];
+  whatsappSent: boolean;
+  whatsappFollowUpCount: number;
+  whatsappLastFollowUpDate: string;
 }
 
 // One invoice line, frozen when the invoice is issued. GSTR-1, exports and
