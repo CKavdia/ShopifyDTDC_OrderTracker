@@ -8,19 +8,19 @@ export async function PATCH(
   try {
     const { id } = await params;
     const body = await request.json();
-    const remark = typeof body?.remark === "string" ? body.remark.trim() : null;
+    const remark = typeof body?.remark === "string" ? body.remark.trim() : "";
 
-    if (remark === null) {
+    if (!remark) {
       return NextResponse.json(
-        { success: false, error: "remark must be a string" },
+        { success: false, error: "remark must be a non-empty string" },
         { status: 400 }
       );
     }
 
-    await data.updateOrderRemark(id, remark);
+    await data.addOrderRemark(id, remark);
     return NextResponse.json({ success: true, remark });
   } catch (error) {
-    console.error("Update remark error:", error);
+    console.error("Add remark error:", error);
     return NextResponse.json(
       {
         success: false,

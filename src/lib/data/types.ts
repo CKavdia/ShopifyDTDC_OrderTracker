@@ -48,6 +48,12 @@ export interface OrderLineItem {
   options: Array<{ name: string; value: string }>;
 }
 
+// One dated entry in an order's remark history (newest first when read back).
+export interface OrderRemarkEntry {
+  date: string; // YYYY-MM-DD
+  remark: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -85,7 +91,9 @@ export interface Order {
   weightGrams: number;
   shippingChargePaid: boolean;
   cancellationReason: string;
-  remark: string; // free-text note about order status, written by the team
+  // Append-only remark history about order status (newest first). Stored in
+  // Notion as a JSON array in the "Remark" rich_text property.
+  remarks: OrderRemarkEntry[];
   whatsappSent: boolean;
   codConfirmationStatus: CodConfirmationStatus;
   whatsappFollowUpCount: number;
@@ -211,8 +219,8 @@ export interface DataProvider {
   ): Promise<void>;
   updateOrderWeight(orderId: string, weightGrams: number): Promise<void>;
   updateShippingChargePaid(orderId: string, paid: boolean): Promise<void>;
-  // Free-text remark about order status. Empty string clears it.
-  updateOrderRemark(orderId: string, remark: string): Promise<void>;
+  // Append a dated entry to the order's remark history.
+  addOrderRemark(orderId: string, remark: string): Promise<void>;
   updateRtoTracking(
     orderId: string,
     rtoTrackingNumber: string

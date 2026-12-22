@@ -314,7 +314,22 @@ function parseOrder(page: Record<string, unknown>): Order {
     weightGrams,
     shippingChargePaid: getCheckbox(props["Shipping Charge Paid"]),
     cancellationReason: getText(props["Cancellation Reason"]),
-    remark: getText(props["Remark"]),
+    remarks: (() => {
+      const remarkStr = getText(props["Remark"]);
+      if (!remarkStr) return [];
+      try {
+        const parsed = JSON.parse(remarkStr);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(
+            (e): e is { date: string; remark: string } =>
+              e && typeof e.remark === "string"
+          );
+        }
+      } catch {
+        // Plain-text remark written before history existed
+      }
+      return [{ date: "", remark: remarkStr }];
+    })(),
     whatsappSent: getCheckbox(props["WhatsApp Sent"]),
     codConfirmationStatus: (getSelect(props["COD Confirmed"]) || "") as CodConfirmationStatus,
     whatsappFollowUpCount: (props["WhatsApp Follow-Up Count"] as { number?: number | null } | undefined)?.number ?? 0,
@@ -980,7 +995,7 @@ export const notionProvider: DataProvider = {
     }
   },
 
-  async updateOrderRemark(orderId: string, remark: string): Promise<void> {
+  async addOrderRemark(orderId: string, remark: string): Promise<void> {
     if (!remarkPropertyCreated) {
       const databaseId = await getDatabaseId();
       try {
@@ -999,18 +1014,31 @@ export const notionProvider: DataProvider = {
       remarkPropertyCreated = true;
     }
 
+    // Read the current history off the page, then append today's entry.
+    const pageRes = await fetch(`${NOTION_API}/pages/${orderId}`, {
+      headers: headers(),
+    });
+    if (!pageRes.ok) {
+      const errorBody = await pageRes.text();
+      console.error(`Notion addOrderRemark read failed for ${orderId}: ${pageRes.status}`, errorBody);
+      throw new Error(`Notion update failed: ${pageRes.status}`);
+    }
+    const page = await pageRes.json();
+    const entry = { date: new Date().toISOString().slice(0, 10), remark };
+    const next = [entry, ...parseOrder(page).remarks];
+
     const res = await fetch(`${NOTION_API}/pages/${orderId}`, {
       method: "PATCH",
       headers: headers(),
       body: JSON.stringify({
         properties: {
-          "Remark": { rich_text: [{ text: { content: remark } }] },
+          "Remark": { rich_text: toRichTextBlocks(JSON.stringify(next)) },
         },
       }),
     });
     if (!res.ok) {
       const errorBody = await res.text();
-      console.error(`Notion updateOrderRemark failed for ${orderId}: ${res.status}`, errorBody);
+      console.error(`Notion addOrderRemark failed for ${orderId}: ${res.status}`, errorBody);
       throw new Error(`Notion update failed: ${res.status}`);
     }
   },

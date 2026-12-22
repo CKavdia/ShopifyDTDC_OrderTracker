@@ -929,8 +929,9 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
     }
   }, [cachedLineItems]);
 
-  const handleSaveRemark = async (orderId: string) => {
+  const handleAddRemark = async (orderId: string) => {
     const remark = (remarkInputs[orderId] ?? "").trim();
+    if (!remark) return;
     setActionLoading(`remark-${orderId}`);
     try {
       const res = await fetch(`/api/orders/${orderId}/remark`, {
@@ -943,9 +944,15 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
         alert(`Remark save failed: ${json?.error || res.statusText}`);
         return;
       }
-      // Update the local order so the saved remark shows immediately
+      // Prepend the dated entry locally so the history shows immediately
       const orderEl = orders.find((o) => o.id === orderId);
-      if (orderEl) orderEl.remark = remark;
+      if (orderEl) {
+        orderEl.remarks = [
+          { date: new Date().toISOString().slice(0, 10), remark },
+          ...orderEl.remarks,
+        ];
+      }
+      setRemarkInputs((prev) => ({ ...prev, [orderId]: "" }));
       onOrderUpdated?.();
     } finally {
       setActionLoading(null);
@@ -1698,13 +1705,13 @@ Thank you! ${E.heart}
                           {order.customerPhone}
                         </a>
                       )}
-                      {order.remark && (
+                      {order.remarks.length > 0 && order.remarks[0].remark && (
                         <p
                           className="text-xs text-zinc-400 mt-1 flex items-center gap-1 max-w-[240px] truncate"
-                          title={order.remark}
+                          title={order.remarks[0].remark}
                         >
                           <PencilLine className="h-3 w-3 shrink-0 text-zinc-500" />
-                          {order.remark}
+                          {order.remarks[0].remark}
                         </p>
                       )}
                     </div>
@@ -2749,17 +2756,17 @@ Thank you! ${E.heart}
                           </div>
                         )}
 
-                        {/* Remark — note about order status for future reference */}
+                        {/* Remark — dated note history about order status */}
                         <div className="mb-4">
                           <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
                             <PencilLine className="h-3.5 w-3.5" />
-                            Remark
+                            Remarks
                           </p>
                           <div className="flex items-center gap-2">
                             <Input
                               placeholder="Add a remark about this order's status…"
                               className="h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 placeholder:text-zinc-600 flex-1"
-                              value={remarkInputs[order.id] ?? order.remark}
+                              value={remarkInputs[order.id] ?? ""}
                               onChange={(e) =>
                                 setRemarkInputs((prev) => ({
                                   ...prev,
@@ -2769,8 +2776,8 @@ Thank you! ${E.heart}
                               onClick={(e) => e.stopPropagation()}
                               onKeyDown={(e) => {
                                 e.stopPropagation();
-                                if (e.key === "Enter") {
-                                  handleSaveRemark(order.id);
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                  handleAddRemark(order.id);
                                 }
                               }}
                             />
@@ -2780,22 +2787,38 @@ Thank you! ${E.heart}
                               className="border-blue-500/30 text-blue-300 hover:bg-blue-500/10 bg-transparent"
                               disabled={
                                 actionLoading === `remark-${order.id}` ||
-                                (remarkInputs[order.id] ?? order.remark).trim() ===
-                                  order.remark
+                                !(remarkInputs[order.id] ?? "").trim()
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleSaveRemark(order.id);
+                                handleAddRemark(order.id);
                               }}
                             >
                               {actionLoading === `remark-${order.id}` ? (
                                 <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
                               ) : (
-                                <Check className="h-3.5 w-3.5 mr-1.5" />
+                                <Plus className="h-3.5 w-3.5 mr-1.5" />
                               )}
-                              Save
+                              Add
                             </Button>
                           </div>
+                          {order.remarks.length > 0 && (
+                            <div className="mt-2 space-y-1.5">
+                              {order.remarks.map((r, idx) => (
+                                <div
+                                  key={`${r.date}-${idx}`}
+                                  className="text-xs leading-relaxed"
+                                >
+                                  <span className="text-zinc-500">
+                                    {r.date || "—"}
+                                  </span>
+                                  <span className="text-zinc-300 ml-2">
+                                    {r.remark}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         {/* Courier Journey Toggle */}
