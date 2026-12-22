@@ -96,7 +96,7 @@ export function ShippingRatesPanel({
             className={`flex-1 text-[11px] font-medium px-2 py-1.5 rounded-md transition-all ${
               activeTab === tab.key
                 ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                : "text-zinc-500 hover:text-zinc-300"
+                : "text-zinc-400 hover:text-zinc-300"
             }`}
           >
             {tab.label}
@@ -105,17 +105,17 @@ export function ShippingRatesPanel({
       </div>
 
       {/* Slab table */}
-      <div className="overflow-auto max-h-[35vh] rounded-lg border border-zinc-800 bg-zinc-900/50">
+      <div className="overflow-auto max-h-[35vh] rounded-lg border border-zinc-700 bg-zinc-900/50">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-zinc-900 border-b border-zinc-800">
-              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+            <tr className="bg-zinc-900 border-b border-zinc-700">
+              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                 Min (g)
               </th>
-              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                 Max (g)
               </th>
-              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+              <th className="px-3 py-2 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                 Rate (₹)
               </th>
               <th className="w-10"></th>
@@ -123,14 +123,14 @@ export function ShippingRatesPanel({
           </thead>
           <tbody>
             {slabs.map((slab, i) => (
-              <tr key={i} className="border-b border-zinc-800/60 last:border-b-0">
+              <tr key={i} className="border-b border-zinc-700/60 last:border-b-0">
                 <td className="px-3 py-1.5">
                   <Input
                     type="number"
                     min={0}
                     value={slab.minGrams}
                     onChange={(e) => updateSlab(activeTab, i, "minGrams", e.target.value)}
-                    className="h-7 text-xs bg-zinc-800 border-zinc-700/50 text-zinc-200 w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="h-7 text-xs bg-zinc-800 border-zinc-600/60 text-zinc-200 w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </td>
                 <td className="px-3 py-1.5">
@@ -140,7 +140,7 @@ export function ShippingRatesPanel({
                     value={slab.maxGrams === Infinity ? "" : slab.maxGrams}
                     placeholder="∞"
                     onChange={(e) => updateSlab(activeTab, i, "maxGrams", e.target.value)}
-                    className="h-7 text-xs bg-zinc-800 border-zinc-700/50 text-zinc-200 w-24 placeholder:text-zinc-600 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="h-7 text-xs bg-zinc-800 border-zinc-600/60 text-zinc-200 w-24 placeholder:text-zinc-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </td>
                 <td className="px-3 py-1.5">
@@ -149,13 +149,13 @@ export function ShippingRatesPanel({
                     min={0}
                     value={slab.rate}
                     onChange={(e) => updateSlab(activeTab, i, "rate", e.target.value)}
-                    className="h-7 text-xs bg-zinc-800 border-zinc-700/50 text-emerald-400 w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="h-7 text-xs bg-zinc-800 border-zinc-600/60 text-emerald-400 w-24 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                 </td>
                 <td className="px-1 py-1.5">
                   <button
                     onClick={() => removeSlab(activeTab, i)}
-                    className="p-1 rounded text-zinc-600 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                    className="p-1 rounded text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -164,7 +164,7 @@ export function ShippingRatesPanel({
             ))}
             {slabs.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-3 py-4 text-center text-zinc-600 text-xs">
+                <td colSpan={4} className="px-3 py-4 text-center text-zinc-400 text-xs">
                   No slabs configured. Add one below.
                 </td>
               </tr>
@@ -177,7 +177,7 @@ export function ShippingRatesPanel({
         variant="outline"
         size="sm"
         onClick={() => addSlab(activeTab)}
-        className="w-full border-zinc-800 border-dashed text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900 bg-transparent"
+        className="w-full border-zinc-700 border-dashed text-zinc-400 hover:text-zinc-300 hover:bg-zinc-900 bg-transparent"
       >
         <Plus className="h-3.5 w-3.5 mr-1.5" />
         Add Slab
@@ -189,7 +189,7 @@ export function ShippingRatesPanel({
           variant="outline"
           size="sm"
           onClick={handleReset}
-          className="border-zinc-700/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 bg-transparent"
+          className="border-zinc-600/60 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 bg-transparent"
         >
           <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
           Reset Defaults

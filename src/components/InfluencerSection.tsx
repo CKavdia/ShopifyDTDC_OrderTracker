@@ -513,7 +513,7 @@ export function InfluencerSection() {
 
   if (loading) {
     return (
-      <div className="text-center py-12 text-zinc-500">
+      <div className="text-center py-12 text-zinc-400">
         Loading influencer shipments...
       </div>
     );
@@ -545,7 +545,7 @@ export function InfluencerSection() {
 
       {/* Add form */}
       {showAdd && (
-        <div className="mb-4 p-4 bg-zinc-900 rounded-md border border-zinc-800 space-y-3">
+        <div className="mb-4 p-4 bg-zinc-900 rounded-md border border-zinc-700 space-y-3">
           {/* Jaipur toggle */}
           <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
             <div
@@ -624,32 +624,32 @@ export function InfluencerSection() {
 
       {/* Table */}
       {filteredShipments.length === 0 ? (
-        <div className="text-center py-16 text-zinc-500">
+        <div className="text-center py-16 text-zinc-400">
           <Package className="h-12 w-12 mx-auto mb-3 text-zinc-700" />
           <p className="text-lg text-zinc-400">No influencer shipments</p>
-          <p className="text-sm mt-1 text-zinc-600">
+          <p className="text-sm mt-1 text-zinc-400">
             Click &quot;Add Shipment&quot; to track a package
           </p>
         </div>
       ) : (
-        <div className="rounded-md border border-zinc-800">
+        <div className="rounded-md border border-zinc-700">
           <Table>
             <TableHeader>
-              <TableRow className="border-b border-zinc-800/60 hover:bg-transparent">
-                <TableHead className="w-[40px] text-zinc-500"></TableHead>
-                <TableHead className="text-zinc-500 text-xs uppercase tracking-wider font-medium">
+              <TableRow className="border-b border-zinc-700/60 hover:bg-transparent">
+                <TableHead className="w-[40px] text-zinc-400"></TableHead>
+                <TableHead className="text-zinc-400 text-xs uppercase tracking-wider font-medium">
                   Label
                 </TableHead>
-                <TableHead className="text-zinc-500 text-xs uppercase tracking-wider font-medium">
+                <TableHead className="text-zinc-400 text-xs uppercase tracking-wider font-medium">
                   Status
                 </TableHead>
-                <TableHead className="hidden md:table-cell text-zinc-500 text-xs uppercase tracking-wider font-medium">
+                <TableHead className="hidden md:table-cell text-zinc-400 text-xs uppercase tracking-wider font-medium">
                   Destination
                 </TableHead>
-                <TableHead className="hidden md:table-cell text-zinc-500 text-xs uppercase tracking-wider font-medium">
+                <TableHead className="hidden md:table-cell text-zinc-400 text-xs uppercase tracking-wider font-medium">
                   Sent
                 </TableHead>
-                <TableHead className="hidden md:table-cell text-zinc-500 text-xs uppercase tracking-wider font-medium">
+                <TableHead className="hidden md:table-cell text-zinc-400 text-xs uppercase tracking-wider font-medium">
                   Delivered
                 </TableHead>
               </TableRow>
@@ -662,7 +662,7 @@ export function InfluencerSection() {
                   <Fragment key={shipment.id}>
                     <TableRow
                       className={`
-                        border-b border-zinc-800/40 hover:bg-zinc-800/40 transition-colors cursor-pointer
+                        border-b border-zinc-700/40 hover:bg-zinc-800/40 transition-colors cursor-pointer
                         ${isExpanded ? "bg-zinc-800/30" : ""}
                       `}
                       onClick={() =>
@@ -673,7 +673,7 @@ export function InfluencerSection() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                          className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800"
                           onClick={(e) => {
                             e.stopPropagation();
                             setExpandedId(isExpanded ? null : shipment.id);
@@ -690,7 +690,7 @@ export function InfluencerSection() {
                         <div className="flex items-center gap-1.5">
                           {shipment.label}
                           {shipmentProducts.length > 0 && (
-                            <span className="text-xs text-zinc-500">
+                            <span className="text-xs text-zinc-400">
                               ({shipmentProducts.length} product
                               {shipmentProducts.length !== 1 ? "s" : ""})
                             </span>
@@ -737,25 +737,25 @@ export function InfluencerSection() {
                       >
                         <TableCell
                           colSpan={6}
-                          className="bg-zinc-900/80 border-b border-zinc-800/40 p-0 whitespace-normal"
+                          className="bg-zinc-900/80 border-b border-zinc-700/40 p-0 whitespace-normal"
                         >
                           <div className="px-6 py-5 border-l-2 border-l-blue-500/30">
                             <div className="flex gap-8 text-sm mb-3 flex-wrap">
                               <div>
-                                <span className="text-zinc-500">From:</span>{" "}
+                                <span className="text-zinc-400">From:</span>{" "}
                                 <span className="font-medium text-zinc-200">
                                   {shipment.originCity || "-"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-zinc-500">To:</span>{" "}
+                                <span className="text-zinc-400">To:</span>{" "}
                                 <span className="font-medium text-zinc-200">
                                   {shipment.destinationCity || "-"}
                                 </span>
                               </div>
                               {shipment.phoneNumber && (
                                 <div className="flex items-center gap-1">
-                                  <Phone className="h-3 w-3 text-zinc-500" />
+                                  <Phone className="h-3 w-3 text-zinc-400" />
                                   <span className="font-medium text-zinc-200">
                                     {shipment.phoneNumber}
                                   </span>
@@ -763,7 +763,7 @@ export function InfluencerSection() {
                               )}
                               {shipment.instagramHandle && (
                                 <div className="flex items-center gap-1">
-                                  <AtSign className="h-3 w-3 text-zinc-500" />
+                                  <AtSign className="h-3 w-3 text-zinc-400" />
                                   <span className="font-medium text-zinc-200">
                                     {shipment.instagramHandle}
                                   </span>
@@ -773,15 +773,15 @@ export function InfluencerSection() {
                                 <div className="flex items-center gap-1">
                                   {editingTrackingId === shipment.id ? (
                                     <div className="flex items-center gap-1.5">
-                                      <Package className="h-3 w-3 text-zinc-500" />
+                                      <Package className="h-3 w-3 text-zinc-400" />
                                       <Select
                                         value={editCourierValue}
                                         onValueChange={(v) => setEditCourierValue(v || "DTDC")}
                                       >
-                                        <SelectTrigger size="sm" className="h-7 w-28 text-xs bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+                                        <SelectTrigger size="sm" className="h-7 w-28 text-xs bg-zinc-800/60 border-zinc-600/60 text-zinc-300 [&_svg]:text-zinc-400">
                                           <SelectValue />
                                         </SelectTrigger>
-                                        <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                                        <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
                                           {COURIERS.map((courier) => (
                                             <SelectItem
                                               key={courier.id}
@@ -824,7 +824,7 @@ export function InfluencerSection() {
                                       <Button
                                         size="sm"
                                         variant="ghost"
-                                        className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-300"
+                                        className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-300"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setEditingTrackingId(null);
@@ -837,18 +837,18 @@ export function InfluencerSection() {
                                     </div>
                                   ) : shipment.trackingNumber ? (
                                     <div className="flex items-center gap-1">
-                                      <Package className="h-3 w-3 text-zinc-500" />
+                                      <Package className="h-3 w-3 text-zinc-400" />
                                       <span onClick={(e) => e.stopPropagation()}>
                                         <TrackingLink
                                           courierPartner={shipment.courierPartner}
                                           trackingNumber={shipment.trackingNumber}
-                                          className="font-medium text-zinc-200 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                          className="font-medium text-zinc-200 hover:text-white underline underline-offset-2 decoration-zinc-400"
                                         />
                                       </span>
                                       <Button
                                         variant="ghost"
                                         size="sm"
-                                        className="h-5 w-5 p-0 text-zinc-600 hover:text-zinc-300"
+                                        className="h-5 w-5 p-0 text-zinc-400 hover:text-zinc-300"
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           setEditingTrackingId(shipment.id);
@@ -881,7 +881,7 @@ export function InfluencerSection() {
                               )}
                               {shipment.receiverName && (
                                 <div>
-                                  <span className="text-zinc-500">
+                                  <span className="text-zinc-400">
                                     Received by:
                                   </span>{" "}
                                   <span className="font-medium text-zinc-200">
@@ -900,8 +900,8 @@ export function InfluencerSection() {
                             <div className="flex gap-4 text-sm mb-3 md:hidden">
                               {shipment.createdAt && (
                                 <div className="flex items-center gap-1">
-                                  <Calendar className="h-3 w-3 text-zinc-500" />
-                                  <span className="text-zinc-500">Sent:</span>{" "}
+                                  <Calendar className="h-3 w-3 text-zinc-400" />
+                                  <span className="text-zinc-400">Sent:</span>{" "}
                                   <span className="text-zinc-200">
                                     {new Date(shipment.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                                   </span>
@@ -909,8 +909,8 @@ export function InfluencerSection() {
                               )}
                               {shipment.deliveredDate && (
                                 <div className="flex items-center gap-1">
-                                  <Calendar className="h-3 w-3 text-zinc-500" />
-                                  <span className="text-zinc-500">Delivered:</span>{" "}
+                                  <Calendar className="h-3 w-3 text-zinc-400" />
+                                  <span className="text-zinc-400">Delivered:</span>{" "}
                                   <span className="text-zinc-200">
                                     {new Date(shipment.deliveredDate).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                                   </span>
@@ -939,10 +939,10 @@ export function InfluencerSection() {
                                 <span>
                                   <strong>Reason:</strong> {shipment.reasonDesc}
                                   {shipment.reasonCode && (
-                                    <span className="text-red-400/60 ml-1">({shipment.reasonCode})</span>
+                                    <span className="text-red-400/80 ml-1">({shipment.reasonCode})</span>
                                   )}
                                   {shipment.attemptCount > 0 && (
-                                    <span className="text-red-400/60 ml-1">
+                                    <span className="text-red-400/80 ml-1">
                                       | {shipment.attemptCount} attempt{shipment.attemptCount !== 1 ? "s" : ""}
                                     </span>
                                   )}
@@ -1000,11 +1000,11 @@ export function InfluencerSection() {
                                     handleUpdateInfluencerStatus(shipment.id, v as DeliveryStatus)
                                   }
                                 >
-                                  <SelectTrigger className="w-40 h-7 text-xs font-medium bg-zinc-800/60 border-zinc-700/50 text-zinc-200">
-                                    <span className="text-zinc-500 mr-1">Set:</span>
+                                  <SelectTrigger className="w-40 h-7 text-xs font-medium bg-zinc-800/60 border-zinc-600/60 text-zinc-200">
+                                    <span className="text-zinc-400 mr-1">Set:</span>
                                     <SelectValue placeholder="status" />
                                   </SelectTrigger>
-                                  <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                                  <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
                                     <SelectItem value="In Transit" className="focus:bg-zinc-800">
                                       In Transit
                                     </SelectItem>
@@ -1064,9 +1064,9 @@ export function InfluencerSection() {
                               </div>
                             )}
                             {/* Courier Journey Toggle */}
-                            <div className="border-t border-zinc-800 pt-3 mt-2">
+                            <div className="border-t border-zinc-700 pt-3 mt-2">
                               <button
-                                className="flex items-center gap-2 text-xs font-medium text-zinc-500 uppercase tracking-wider hover:text-zinc-300 transition-colors w-full"
+                                className="flex items-center gap-2 text-xs font-medium text-zinc-400 uppercase tracking-wider hover:text-zinc-300 transition-colors w-full"
                                 onClick={() =>
                                   setTimelineOpen((prev) => {
                                     const next = new Set(prev);
@@ -1079,7 +1079,7 @@ export function InfluencerSection() {
                                 <Activity className="h-3.5 w-3.5" />
                                 Courier Journey
                                 {shipment.trackingTimeline?.length > 0 && (
-                                  <span className="text-zinc-600">
+                                  <span className="text-zinc-400">
                                     ({shipment.trackingTimeline.length} events)
                                   </span>
                                 )}
@@ -1097,12 +1097,12 @@ export function InfluencerSection() {
                             </div>
 
                             {/* Products Section */}
-                            <div className="border-t border-zinc-800 pt-4 mt-3">
+                            <div className="border-t border-zinc-700 pt-4 mt-3">
                               <div className="flex items-center justify-between mb-3">
                                 <h4 className="text-sm font-medium text-zinc-300">
                                   Products
                                   {savingProducts === shipment.id && (
-                                    <span className="ml-2 text-xs text-zinc-500">Saving...</span>
+                                    <span className="ml-2 text-xs text-zinc-400">Saving...</span>
                                   )}
                                 </h4>
                                 <div className="flex gap-2">
@@ -1130,7 +1130,7 @@ export function InfluencerSection() {
                                   {shipmentProducts.map((product) => (
                                     <div
                                       key={product.id}
-                                      className="flex items-center gap-3 bg-zinc-900 border border-zinc-800 rounded-lg p-3"
+                                      className="flex items-center gap-3 bg-zinc-900 border border-zinc-700 rounded-lg p-3"
                                     >
                                       {product.imageUrl ? (
                                         <img
@@ -1140,7 +1140,7 @@ export function InfluencerSection() {
                                         />
                                       ) : (
                                         <div className="w-12 h-12 rounded bg-zinc-800 flex items-center justify-center flex-shrink-0">
-                                          <Package className="h-5 w-5 text-zinc-600" />
+                                          <Package className="h-5 w-5 text-zinc-400" />
                                         </div>
                                       )}
                                       <div className="flex-1 min-w-0">
@@ -1153,7 +1153,7 @@ export function InfluencerSection() {
                                           {product.name}
                                         </a>
                                         {product.size && (
-                                          <span className="text-xs text-zinc-500">
+                                          <span className="text-xs text-zinc-400">
                                             Size: {product.size}
                                           </span>
                                         )}
@@ -1163,7 +1163,7 @@ export function InfluencerSection() {
                                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
                                             product.received
                                               ? "border-emerald-500/30 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20"
-                                              : "border-zinc-700 text-zinc-500 bg-zinc-800/50 hover:text-zinc-300 hover:border-zinc-600"
+                                              : "border-zinc-700 text-zinc-400 bg-zinc-800/50 hover:text-zinc-300 hover:border-zinc-600"
                                           }`}
                                           onClick={() =>
                                             handleToggleProductReceived(
@@ -1179,7 +1179,7 @@ export function InfluencerSection() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-300"
+                                          className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-300"
                                           onClick={() =>
                                             startEditProduct(
                                               shipment.id,
@@ -1192,7 +1192,7 @@ export function InfluencerSection() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          className="h-7 w-7 p-0 text-red-400/70 hover:text-red-400"
+                                          className="h-7 w-7 p-0 text-red-400/80 hover:text-red-400"
                                           onClick={() =>
                                             handleRemoveProduct(
                                               shipment.id,
@@ -1210,7 +1210,7 @@ export function InfluencerSection() {
 
                               {/* Add/Edit Product Form */}
                               {showProductForm === shipment.id && (
-                                <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-3 space-y-3">
+                                <div className="bg-zinc-900 border border-zinc-700 rounded-lg p-3 space-y-3">
                                   <div className="flex gap-2">
                                     <Input
                                       ref={productUrlInputRef}
@@ -1263,7 +1263,7 @@ export function InfluencerSection() {
                                           />
                                         ) : (
                                           <div className="w-12 h-12 rounded bg-zinc-800 flex items-center justify-center flex-shrink-0">
-                                            <Package className="h-5 w-5 text-zinc-600" />
+                                            <Package className="h-5 w-5 text-zinc-400" />
                                           </div>
                                         )}
                                         <Input
@@ -1319,7 +1319,7 @@ export function InfluencerSection() {
                                           size="sm"
                                           variant="ghost"
                                           onClick={cancelProductForm}
-                                          className="h-9 text-zinc-500 hover:text-zinc-300"
+                                          className="h-9 text-zinc-400 hover:text-zinc-300"
                                         >
                                           <X className="h-3 w-3" />
                                         </Button>
@@ -1331,7 +1331,7 @@ export function InfluencerSection() {
                                   {!productForm.lookupDone &&
                                     !productForm.lookingUp && (
                                       <button
-                                        className="text-xs text-zinc-500 hover:text-zinc-400 underline"
+                                        className="text-xs text-zinc-400 hover:text-zinc-400 underline"
                                         onClick={() =>
                                           setProductForm((f) => ({
                                             ...f,
@@ -1347,7 +1347,7 @@ export function InfluencerSection() {
 
                               {shipmentProducts.length === 0 &&
                                 showProductForm !== shipment.id && (
-                                  <p className="text-xs text-zinc-600">
+                                  <p className="text-xs text-zinc-400">
                                     No products added yet
                                   </p>
                                 )}

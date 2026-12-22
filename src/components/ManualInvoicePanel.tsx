@@ -104,9 +104,9 @@ function nextInvoiceNo(s: string): string {
   return head + String(Number(digits) + 1).padStart(digits.length, "0") + tail;
 }
 
-const INPUT_CLASS = "h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200";
+const INPUT_CLASS = "h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-200";
 const SELECT_CLASS =
-  "h-9 rounded-md bg-zinc-800/60 border border-zinc-700/50 text-zinc-200 px-2 text-sm";
+  "h-9 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 px-2 text-sm";
 
 function Field({
   label,
@@ -119,7 +119,7 @@ function Field({
 }) {
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label className="text-[11px] text-zinc-500">{label}</label>
+      <label className="text-[11px] text-zinc-400">{label}</label>
       {children}
     </div>
   );
@@ -341,13 +341,13 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
     : "GST is added on top of the rates you type.";
 
   return (
-    <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-4 space-y-4">
+    <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-4 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-sm font-semibold text-zinc-200">
             New manual invoice
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5 max-w-xl">
+          <p className="text-[11px] text-zinc-400 mt-0.5 max-w-xl">
             For sales that aren&apos;t in Shopify. Not saved to the ledger and not
             included in the GSTR-1 export — the downloaded PDF is the only copy,
             so record it in your books separately.
@@ -406,11 +406,11 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
           <span className="text-xs text-zinc-300">Mark as PAID</span>
         </div>
       </div>
-      <p className="text-[11px] text-zinc-500 -mt-2">{basisHint}</p>
+      <p className="text-[11px] text-zinc-400 -mt-2">{basisHint}</p>
 
       {/* Parties */}
       <div className="grid gap-3 lg:grid-cols-2">
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             Bill to
           </div>
@@ -425,7 +425,7 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
           </Field>
         </div>
 
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
               Ship to
@@ -441,7 +441,7 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
             </label>
           </div>
           {draft.sameAsBilling ? (
-            <p className="text-[11px] text-zinc-500 py-2">
+            <p className="text-[11px] text-zinc-400 py-2">
               Shipping address will match the billing address.
             </p>
           ) : (
@@ -451,12 +451,12 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
       </div>
 
       {/* Line items */}
-      <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+      <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
         <div className="flex items-center justify-between">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             Items
           </div>
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] text-zinc-400">
             {intraState ? "Intra-state — CGST + SGST" : "Inter-state — IGST"}
           </span>
         </div>
@@ -464,7 +464,7 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[940px]">
             <thead>
-              <tr className="text-[11px] text-zinc-500 text-left">
+              <tr className="text-[11px] text-zinc-400 text-left">
                 <th className="font-normal pb-1 pr-2 w-24">Item Code</th>
                 <th className="font-normal pb-1 pr-2">Description *</th>
                 <th className="font-normal pb-1 pr-2 w-24">HSN/SAC</th>
@@ -624,13 +624,13 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
         <Field label="Notes (printed on the invoice)">
           <textarea
             rows={4}
-            className="rounded-md bg-zinc-800/60 border border-zinc-700/50 text-zinc-200 px-3 py-2 text-sm"
+            className="rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 px-3 py-2 text-sm"
             value={draft.notes}
             onChange={(e) => patch({ notes: e.target.value })}
           />
         </Field>
 
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide mb-2">
             Totals
           </div>
@@ -638,19 +638,19 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
             <table className="w-full text-sm tabular-nums">
               <tbody>
                 <tr>
-                  <td className="text-zinc-500 py-0.5">Subtotal (pre-tax)</td>
+                  <td className="text-zinc-400 py-0.5">Subtotal (pre-tax)</td>
                   <td className="text-right text-zinc-300">
                     {inr(t.grossPreTax.toNumber())}
                   </td>
                 </tr>
                 <tr>
-                  <td className="text-zinc-500 py-0.5">Discount</td>
+                  <td className="text-zinc-400 py-0.5">Discount</td>
                   <td className="text-right text-zinc-300">
                     {inr(t.discount.toNumber())}
                   </td>
                 </tr>
                 <tr>
-                  <td className="text-zinc-500 py-0.5">Taxable value</td>
+                  <td className="text-zinc-400 py-0.5">Taxable value</td>
                   <td className="text-right text-zinc-300">
                     {inr(t.taxableValue.toNumber())}
                   </td>
@@ -658,13 +658,13 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
                 {intraState ? (
                   <>
                     <tr>
-                      <td className="text-zinc-500 py-0.5">CGST</td>
+                      <td className="text-zinc-400 py-0.5">CGST</td>
                       <td className="text-right text-zinc-300">
                         {inr(t.cgst.toNumber())}
                       </td>
                     </tr>
                     <tr>
-                      <td className="text-zinc-500 py-0.5">SGST</td>
+                      <td className="text-zinc-400 py-0.5">SGST</td>
                       <td className="text-right text-zinc-300">
                         {inr(t.sgst.toNumber())}
                       </td>
@@ -672,7 +672,7 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
                   </>
                 ) : (
                   <tr>
-                    <td className="text-zinc-500 py-0.5">IGST</td>
+                    <td className="text-zinc-400 py-0.5">IGST</td>
                     <td className="text-right text-zinc-300">
                       {inr(t.igst.toNumber())}
                     </td>
@@ -680,13 +680,13 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
                 )}
                 {!t.roundOff.isZero() && (
                   <tr>
-                    <td className="text-zinc-500 py-0.5">Round off</td>
+                    <td className="text-zinc-400 py-0.5">Round off</td>
                     <td className="text-right text-zinc-300">
                       {inr(t.roundOff.toNumber())}
                     </td>
                   </tr>
                 )}
-                <tr className="border-t border-zinc-800">
+                <tr className="border-t border-zinc-700">
                   <td className="text-zinc-200 font-semibold pt-1.5">Grand total</td>
                   <td className="text-right text-zinc-100 font-semibold pt-1.5">
                     {inr(t.grandTotal.toNumber())}
@@ -695,10 +695,10 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
               </tbody>
             </table>
           ) : (
-            <p className="text-[11px] text-zinc-500">Add a line item to see totals.</p>
+            <p className="text-[11px] text-zinc-400">Add a line item to see totals.</p>
           )}
           {model && (
-            <p className="text-[11px] text-zinc-500 mt-2">{model.amountInWords}</p>
+            <p className="text-[11px] text-zinc-400 mt-2">{model.amountInWords}</p>
           )}
         </div>
       </div>
@@ -739,7 +739,7 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
           Reset
         </Button>
         {problem && !error && (
-          <span className="text-[11px] text-zinc-500">{problem}</span>
+          <span className="text-[11px] text-zinc-400">{problem}</span>
         )}
       </div>
     </div>

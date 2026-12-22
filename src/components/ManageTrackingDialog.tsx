@@ -43,7 +43,7 @@ function CourierSelect({
     <Select value={value} onValueChange={(v) => onChange(v ?? "DTDC")}>
       <SelectTrigger
         id={id}
-        className="h-9 w-36 shrink-0 bg-zinc-800/80 border-zinc-700/60 text-zinc-300 [&_svg]:text-zinc-500"
+        className="h-9 w-36 shrink-0 bg-zinc-800/80 border-zinc-700/60 text-zinc-300 [&_svg]:text-zinc-400"
       >
         <SelectValue />
       </SelectTrigger>
@@ -210,7 +210,7 @@ export function ManageTrackingDialog({
                 #{order.orderNumber}
               </span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-zinc-500 leading-relaxed">
+            <DialogDescription className="text-xs text-zinc-400 leading-relaxed">
               Fix a wrong tracking number or courier, or add another AWB for a
               split shipment.
             </DialogDescription>
@@ -228,7 +228,7 @@ export function ManageTrackingDialog({
 
           {/* Primary tracking number */}
           <section className="space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Tracking number
             </p>
             <div className="flex items-center gap-2">
@@ -252,18 +252,18 @@ export function ManageTrackingDialog({
           {/* Additional tracking numbers */}
           <section className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
                 Additional tracking numbers
               </p>
               {extras.length > 0 && (
-                <span className="text-[10px] text-zinc-500 border border-zinc-700/60 rounded-full px-1.5">
+                <span className="text-[10px] text-zinc-400 border border-zinc-700/60 rounded-full px-1.5">
                   {extras.length}
                 </span>
               )}
             </div>
 
             {extras.length === 0 && (
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs text-zinc-400">
                 None — add one if this order shipped in multiple parcels.
               </p>
             )}
@@ -281,12 +281,12 @@ export function ManageTrackingDialog({
                     <TrackingLink
                       courierPartner={extra.courier}
                       trackingNumber={extra.number}
-                      className="text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-600 truncate font-mono text-[13px]"
+                      className="text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-400 truncate font-mono text-[13px]"
                     />
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="ml-auto h-6 w-6 p-0 text-zinc-600 hover:text-red-400 hover:bg-red-500/10 shrink-0"
+                      className="ml-auto h-6 w-6 p-0 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 shrink-0"
                       disabled={saving !== null}
                       onClick={() => handleRemoveExtra(index)}
                     >
@@ -351,7 +351,7 @@ export function ManageTrackingDialog({
                 Notify customer
               </label>
             </div>
-            <p className="text-[10px] text-zinc-600 mt-1 leading-snug">
+            <p className="text-[10px] text-zinc-400 mt-1 leading-snug">
               Shopify always gets the new number. This also re-sends its
               shipping email to the customer
             </p>

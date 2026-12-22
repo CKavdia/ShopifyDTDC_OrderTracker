@@ -103,7 +103,7 @@ export function DTDCExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col bg-zinc-950 border-zinc-800 text-zinc-100">
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col bg-zinc-950 border-zinc-700 text-zinc-100">
         <DialogHeader>
           <DialogTitle className="text-zinc-100 text-base font-semibold">
             Export for DTDC WhatsApp
@@ -111,16 +111,16 @@ export function DTDCExportDialog({
         </DialogHeader>
 
         {exportableOrders.length === 0 ? (
-          <p className="text-zinc-500 text-sm py-4">
+          <p className="text-zinc-400 text-sm py-4">
             No orders with tracking numbers to export.
           </p>
         ) : (
           <>
             {/* Selectable table */}
-            <div className="overflow-auto max-h-[40vh] rounded-lg border border-zinc-800 bg-zinc-900/50">
+            <div className="overflow-auto max-h-[40vh] rounded-lg border border-zinc-700 bg-zinc-900/50">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10">
-                  <tr className="bg-zinc-900 border-b border-zinc-800">
+                  <tr className="bg-zinc-900 border-b border-zinc-700">
                     <th className="w-12 px-3 py-2.5 text-left">
                       <button
                         onClick={toggleAll}
@@ -137,13 +137,13 @@ export function DTDCExportDialog({
                         ) : null}
                       </button>
                     </th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-400 uppercase tracking-wider">
                       Tracking #
                     </th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-400 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-zinc-400 uppercase tracking-wider">
                       Destination
                     </th>
                   </tr>
@@ -154,7 +154,7 @@ export function DTDCExportDialog({
                     return (
                       <tr
                         key={order.id}
-                        className={`cursor-pointer transition-all duration-100 border-b border-zinc-800/60 last:border-b-0 ${
+                        className={`cursor-pointer transition-all duration-100 border-b border-zinc-700/60 last:border-b-0 ${
                           isSelected
                             ? "bg-zinc-800/70 hover:bg-zinc-800/90"
                             : "bg-transparent opacity-40 hover:opacity-60"
@@ -192,17 +192,17 @@ export function DTDCExportDialog({
 
             {/* Preview */}
             <div className="space-y-1.5">
-              <p className="text-[11px] text-zinc-600 uppercase tracking-widest font-semibold">
+              <p className="text-[11px] text-zinc-400 uppercase tracking-widest font-semibold">
                 Preview
               </p>
-              <pre className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-[13px] text-zinc-300 whitespace-pre-wrap max-h-[18vh] overflow-auto leading-relaxed">
+              <pre className="bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-[13px] text-zinc-300 whitespace-pre-wrap max-h-[18vh] overflow-auto leading-relaxed">
                 {previewText}
               </pre>
             </div>
 
             {/* Actions */}
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-zinc-600">
+              <span className="text-xs text-zinc-400">
                 {selected.size} of {exportableOrders.length} selected
               </span>
               <Button

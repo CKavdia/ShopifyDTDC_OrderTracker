@@ -324,7 +324,7 @@ function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       {/* Sidebar */}
       <aside
         className={`
-          fixed top-0 left-0 z-40 h-screen bg-zinc-950 border-r border-zinc-800/50
+          fixed top-0 left-0 z-40 h-screen bg-zinc-950 border-r border-zinc-600/60
           flex flex-col transition-all duration-300 ease-in-out
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
           lg:translate-x-0 lg:static lg:z-auto
@@ -333,7 +333,7 @@ function Sidebar({ activeTab, onTabChange }: SidebarProps) {
         `}
       >
         {/* Logo / Brand */}
-        <div className="flex items-center gap-3 px-4 h-16 border-b border-zinc-800/50 shrink-0">
+        <div className="flex items-center gap-3 px-4 h-16 border-b border-zinc-600/60 shrink-0">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 shrink-0">
             <Truck className="h-4 w-4 text-white" />
           </div>
@@ -369,7 +369,7 @@ function Sidebar({ activeTab, onTabChange }: SidebarProps) {
                 {isActive && (
                   <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-blue-500 rounded-r" />
                 )}
-                <span className={`shrink-0 ${isActive ? "text-blue-400" : "text-zinc-500 group-hover:text-zinc-300"}`}>
+                <span className={`shrink-0 ${isActive ? "text-blue-400" : "text-zinc-400 group-hover:text-zinc-300"}`}>
                   {item.icon}
                 </span>
                 <span
@@ -385,10 +385,10 @@ function Sidebar({ activeTab, onTabChange }: SidebarProps) {
         </nav>
 
         {/* Collapse toggle (desktop only) */}
-        <div className="hidden lg:flex items-center justify-center px-3 py-3 border-t border-zinc-800/50">
+        <div className="hidden lg:flex items-center justify-center px-3 py-3 border-t border-zinc-600/60">
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/60 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800/60 transition-colors"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             <ArrowDownUp className="h-3.5 w-3.5 rotate-90 shrink-0" />
@@ -555,14 +555,14 @@ function StatsCardsDark({ orders, delayThresholdDays, shippingConfig, onDelayedC
           key={stat.title}
           onClick={stat.title === "Delayed" ? onDelayedClick : undefined}
           className={`
-            relative rounded-lg bg-zinc-900 border border-zinc-800/60 px-3 py-2.5
+            relative rounded-lg bg-zinc-900 border border-zinc-700/60 px-3 py-2.5
             shadow-lg ${stat.glowColor}
-            hover:border-zinc-700/80 transition-all duration-200 group
+            hover:border-zinc-600/80 transition-all duration-200 group
             ${stat.title === "Delayed" ? "cursor-pointer" : ""}
           `}
         >
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-medium text-zinc-500 uppercase tracking-wider leading-tight">
+            <span className="text-[10px] font-medium text-zinc-400 uppercase tracking-wider leading-tight">
               {stat.title}
             </span>
             <span className={`${stat.accentColor} opacity-40 group-hover:opacity-70 transition-opacity [&>svg]:h-4 [&>svg]:w-4`}>
@@ -603,28 +603,28 @@ function SearchFilterDark({
   onShippingModeChange,
 }: SearchFilterDarkProps) {
   return (
-    <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-4">
+    <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-4">
       <div className="flex flex-col lg:flex-row gap-3 items-start lg:items-center">
         {/* Command palette style search */}
         <div className="relative flex-1 w-full lg:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
             placeholder="Search orders, customers, tracking..."
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full pl-9 pr-16 h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 placeholder:text-zinc-500 focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
+            className="w-full pl-9 pr-16 h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 placeholder:text-zinc-400 focus-visible:border-blue-500/50 focus-visible:ring-blue-500/20"
           />
-          <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-500">
+          <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center gap-0.5 rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
             Ctrl K
           </kbd>
         </div>
 
         {/* Status filter */}
         <Select value={statusFilter} onValueChange={onStatusChange}>
-          <SelectTrigger className="w-full sm:w-44 h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+          <SelectTrigger className="w-full sm:w-44 h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-300 [&_svg]:text-zinc-400">
             <SelectValue placeholder="All Statuses" />
           </SelectTrigger>
-          <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+          <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
             {statuses.map((s) => (
               <SelectItem
                 key={s.value}
@@ -639,10 +639,10 @@ function SearchFilterDark({
 
         {/* Shipping mode filter */}
         <Select value={shippingModeFilter} onValueChange={onShippingModeChange}>
-          <SelectTrigger className="w-full sm:w-36 h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+          <SelectTrigger className="w-full sm:w-36 h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-300 [&_svg]:text-zinc-400">
             <SelectValue placeholder="All Modes" />
           </SelectTrigger>
-          <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+          <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
             <SelectItem value="all" className="text-zinc-300 focus:bg-zinc-800 focus:text-zinc-100">All Modes</SelectItem>
             <SelectItem value="Air" className="text-zinc-300 focus:bg-zinc-800 focus:text-zinc-100">BY AIR</SelectItem>
             <SelectItem value="Road" className="text-zinc-300 focus:bg-zinc-800 focus:text-zinc-100">BY ROAD</SelectItem>
@@ -818,7 +818,7 @@ interface TrackingTimelineDarkProps {
 function TrackingTimelineDark({ events }: TrackingTimelineDarkProps) {
   if (!events || events.length === 0) {
     return (
-      <p className="text-sm text-zinc-500 py-4">
+      <p className="text-sm text-zinc-400 py-4">
         No tracking events yet. Click &quot;Refresh Tracking&quot; to fetch
         updates.
       </p>
@@ -852,17 +852,17 @@ function TrackingTimelineDark({ events }: TrackingTimelineDarkProps) {
                 <span className="font-medium text-sm text-zinc-200">
                   {event.status}
                 </span>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-zinc-400">
                   {event.location}
                   {event.branch ? ` - ${event.branch}` : ""}
                 </span>
               </div>
               {event.description && (
-                <p className="text-xs text-zinc-500 mt-0.5">
+                <p className="text-xs text-zinc-400 mt-0.5">
                   {event.description}
                 </p>
               )}
-              <p className="text-xs text-zinc-600 mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 {formatTimestamp(event.timestamp)}
               </p>
             </div>
@@ -923,10 +923,10 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
 
   if (orders.length === 0) {
     return (
-      <div className="text-center py-16 text-zinc-500">
+      <div className="text-center py-16 text-zinc-400">
         <Package className="h-12 w-12 mx-auto mb-3 text-zinc-700" />
         <p className="text-lg text-zinc-400">No orders found</p>
-        <p className="text-sm mt-1 text-zinc-600">
+        <p className="text-sm mt-1 text-zinc-400">
           Click &quot;Sync Orders&quot; to pull orders from Shopify
         </p>
       </div>
@@ -1519,24 +1519,24 @@ Thank you! ${E.heart}
   };
 
   return (
-    <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 overflow-hidden">
+    <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 overflow-hidden">
       <Table>
         <TableHeader>
-          <TableRow className="border-b border-zinc-800/60 hover:bg-transparent">
-            <TableHead className="w-[40px] text-zinc-500"></TableHead>
-            <TableHead className="w-[110px] text-zinc-500 text-xs uppercase tracking-wider font-medium">
+          <TableRow className="border-b border-zinc-700/60 hover:bg-transparent">
+            <TableHead className="w-[40px] text-zinc-400"></TableHead>
+            <TableHead className="w-[110px] text-zinc-400 text-xs uppercase tracking-wider font-medium">
               Order
             </TableHead>
-            <TableHead className="text-zinc-500 text-xs uppercase tracking-wider font-medium">
+            <TableHead className="text-zinc-400 text-xs uppercase tracking-wider font-medium">
               Customer
             </TableHead>
-            <TableHead className="hidden md:table-cell text-zinc-500 text-xs uppercase tracking-wider font-medium">
+            <TableHead className="hidden md:table-cell text-zinc-400 text-xs uppercase tracking-wider font-medium">
               Destination
             </TableHead>
-            <TableHead className="text-zinc-500 text-xs uppercase tracking-wider font-medium">
+            <TableHead className="text-zinc-400 text-xs uppercase tracking-wider font-medium">
               Status
             </TableHead>
-            <TableHead className="hidden md:table-cell text-zinc-500 text-xs uppercase tracking-wider font-medium">
+            <TableHead className="hidden md:table-cell text-zinc-400 text-xs uppercase tracking-wider font-medium">
               Initiated
             </TableHead>
           </TableRow>
@@ -1550,7 +1550,7 @@ Thank you! ${E.heart}
               <Fragment key={order.id}>
                 <TableRow
                   className={`
-                    border-b border-zinc-800/40 hover:bg-zinc-800/40 transition-colors cursor-pointer
+                    border-b border-zinc-700/40 hover:bg-zinc-800/40 transition-colors cursor-pointer
 
                     ${isExpanded ? "bg-zinc-800/30" : ""}
                   `}
@@ -1562,7 +1562,7 @@ Thank you! ${E.heart}
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 w-7 p-0 text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                      className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-300 hover:bg-zinc-800"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleExpandOrder(order.id, isExpanded);
@@ -1632,7 +1632,7 @@ Thank you! ${E.heart}
                             </span>
                           ) : order.deliveryStatus === "RTO Received" ||
                             order.deliveryStatus === "RTO Confirmed" ? (
-                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-zinc-500/10 text-zinc-500 border border-zinc-500/30 line-through">
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide rounded bg-zinc-500/10 text-zinc-400 border border-zinc-500/30 line-through">
                               ₹{order.orderTotal} due
                             </span>
                           ) : (
@@ -1660,7 +1660,7 @@ Thank you! ${E.heart}
                       {order.customerPhone && (
                         <a
                           href={`tel:${order.customerPhone}`}
-                          className="text-xs text-blue-400/70 hover:text-blue-400 hover:underline inline-flex items-center gap-0.5 mt-0.5"
+                          className="text-xs text-blue-400 hover:text-blue-400 hover:underline inline-flex items-center gap-0.5 mt-0.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <Phone className="h-3 w-3" />
@@ -1690,12 +1690,12 @@ Thank you! ${E.heart}
                   >
                     <TableCell
                       colSpan={6}
-                      className="bg-blue-950/40 border-b border-zinc-800/40 p-0 whitespace-normal"
+                      className="bg-blue-950/40 border-b border-zinc-700/40 p-0 whitespace-normal"
                     >
                       <div className="px-6 py-5 border-l-2 border-l-blue-500/30">
                         {/* GST Invoice */}
-                        <div className="flex items-center justify-between gap-3 mb-4 pb-4 border-b border-zinc-800/60">
-                          <span className="text-xs text-zinc-500">
+                        <div className="flex items-center justify-between gap-3 mb-4 pb-4 border-b border-zinc-700/60">
+                          <span className="text-xs text-zinc-400">
                             GST Tax Invoice for {order.orderNumber}
                           </span>
                           <Button
@@ -1731,10 +1731,10 @@ Thank you! ${E.heart}
                                   }))
                                 }
                               >
-                                <SelectTrigger className="h-9 w-32 bg-zinc-800/60 border-zinc-700/50 text-zinc-300 [&_svg]:text-zinc-500">
+                                <SelectTrigger className="h-9 w-32 bg-zinc-800/60 border-zinc-600/60 text-zinc-300 [&_svg]:text-zinc-400">
                                   <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                                <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
                                   {COURIERS.map((courier) => (
                                     <SelectItem
                                       key={courier.id}
@@ -1755,7 +1755,7 @@ Thank you! ${E.heart}
                                     [order.id]: e.target.value,
                                   }))
                                 }
-                                className="h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 flex-1 max-w-xs"
+                                className="h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 flex-1 max-w-xs"
                                 onClick={(e) => e.stopPropagation()}
                                 onKeyDown={(e) => e.stopPropagation()}
                               />
@@ -1816,7 +1816,7 @@ Thank you! ${E.heart}
                         {/* COD Confirmation Status */}
                         {order.paymentMethod === "COD" && (
                           <div className="flex items-center gap-3 mb-4 px-1">
-                            <span className="text-xs text-zinc-500">COD Confirmation:</span>
+                            <span className="text-xs text-zinc-400">COD Confirmation:</span>
                             <Select
                               value={order.codConfirmationStatus || "Pending"}
                               onValueChange={(val) => {
@@ -1881,7 +1881,7 @@ Thank you! ${E.heart}
                               </Button>
                             )}
                             {order.whatsappFollowUpCount > 0 && (
-                              <span className={`text-[10px] text-zinc-500 ${order.whatsappSent && (!order.codConfirmationStatus || order.codConfirmationStatus === "No Reply") ? "" : "ml-auto"}`}>
+                              <span className={`text-[10px] text-zinc-400 ${order.whatsappSent && (!order.codConfirmationStatus || order.codConfirmationStatus === "No Reply") ? "" : "ml-auto"}`}>
                                 Follow-ups: <span className="text-amber-400">{order.whatsappFollowUpCount}</span>
                                 {order.whatsappLastFollowUpDate && (
                                   <> · Last: {new Date(order.whatsappLastFollowUpDate).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</>
@@ -1894,7 +1894,7 @@ Thank you! ${E.heart}
                         {/* RTO Confirmation Status */}
                         {order.deliveryStatus === "RTO" && (
                           <div className="flex items-center gap-3 mb-4 px-1">
-                            <span className="text-xs text-zinc-500">RTO Confirmation:</span>
+                            <span className="text-xs text-zinc-400">RTO Confirmation:</span>
                             <Select
                               value={order.rtoConfirmationStatus || "_none"}
                               onValueChange={(val) => {
@@ -1912,7 +1912,7 @@ Thank you! ${E.heart}
                                     ? "border-red-500/40 text-red-400"
                                     : order.rtoConfirmationStatus === "No Reply"
                                     ? "border-zinc-500/40 text-zinc-400"
-                                    : "border-zinc-700 text-zinc-500"
+                                    : "border-zinc-700 text-zinc-400"
                                 }`}
                                 onClick={(e) => e.stopPropagation()}
                               >
@@ -1953,7 +1953,7 @@ Thank you! ${E.heart}
                                   )}
                                 </Button>
                                 {order.rtoFollowUpCount > 0 && order.rtoLastFollowUpDate && (
-                                  <span className="text-[10px] text-zinc-600">
+                                  <span className="text-[10px] text-zinc-400">
                                     Last: {new Date(order.rtoLastFollowUpDate).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
                                   </span>
                                 )}
@@ -1965,9 +1965,9 @@ Thank you! ${E.heart}
                         {/* Info grid */}
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mb-4">
                           <div className="flex items-center gap-2">
-                            <Hash className="h-3.5 w-3.5 text-zinc-600" />
+                            <Hash className="h-3.5 w-3.5 text-zinc-400" />
                             <div>
-                              <span className="text-zinc-500 text-xs block">
+                              <span className="text-zinc-400 text-xs block">
                                 Tracking #
                               </span>
                               {order.trackingNumber ? (
@@ -1975,10 +1975,10 @@ Thank you! ${E.heart}
                                   <TrackingLink
                                     courierPartner={order.courierPartner}
                                     trackingNumber={order.trackingNumber}
-                                    className="font-medium text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                    className="font-medium text-zinc-300 hover:text-white underline underline-offset-2 decoration-zinc-400"
                                   />
                                   {order.extraTracking.length > 0 && (
-                                    <span className="text-[10px] text-zinc-500 border border-zinc-700 rounded px-1">
+                                    <span className="text-[10px] text-zinc-400 border border-zinc-700 rounded px-1">
                                       +{order.extraTracking.length}
                                     </span>
                                   )}
@@ -2024,10 +2024,10 @@ Thank you! ${E.heart}
                                               setManageTrackingOrder(order);
                                             }}
                                           >
-                                            <PencilLine className="h-3.5 w-3.5 text-zinc-500" />
+                                            <PencilLine className="h-3.5 w-3.5 text-zinc-400" />
                                             Edit Tracking
                                             {order.extraTracking.length > 0 && (
-                                              <span className="ml-auto text-[10px] text-zinc-500">
+                                              <span className="ml-auto text-[10px] text-zinc-400">
                                                 +{order.extraTracking.length}
                                               </span>
                                             )}
@@ -2050,9 +2050,9 @@ Thank you! ${E.heart}
                                   <TrackingLink
                                     courierPartner={extra.courier}
                                     trackingNumber={extra.number}
-                                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 decoration-zinc-600"
+                                    className="text-xs text-zinc-400 hover:text-white underline underline-offset-2 decoration-zinc-400"
                                   />
-                                  <span className="text-[10px] text-zinc-500 border border-zinc-700 rounded px-1">
+                                  <span className="text-[10px] text-zinc-400 border border-zinc-700 rounded px-1">
                                     {extra.courier}
                                   </span>
                                 </span>
@@ -2061,9 +2061,9 @@ Thank you! ${E.heart}
                           </div>
                           {order.deliveredTimestamp && (
                             <div className="flex items-center gap-2">
-                              <Calendar className="h-3.5 w-3.5 text-zinc-600" />
+                              <Calendar className="h-3.5 w-3.5 text-zinc-400" />
                               <div>
-                                <span className="text-zinc-500 text-xs block">
+                                <span className="text-zinc-400 text-xs block">
                                   Delivered at
                                 </span>
                                 <span className="font-medium text-zinc-300">
@@ -2074,9 +2074,9 @@ Thank you! ${E.heart}
                           )}
                           {order.paymentMethod === "COD" && (
                             <div className="flex items-center gap-2">
-                              <IndianRupee className="h-3.5 w-3.5 text-zinc-600" />
+                              <IndianRupee className="h-3.5 w-3.5 text-zinc-400" />
                               <div>
-                                <span className="text-zinc-500 text-xs block">
+                                <span className="text-zinc-400 text-xs block">
                                   Order Total
                                 </span>
                                 <span className="font-medium text-zinc-300">
@@ -2091,7 +2091,7 @@ Thank you! ${E.heart}
 
                         {/* Shipping address */}
                         {order.shippingAddress && (
-                          <p className="text-xs text-zinc-500 mb-4 flex items-start gap-1.5">
+                          <p className="text-xs text-zinc-400 mb-4 flex items-start gap-1.5">
                             <MapPin className="h-3 w-3 mt-0.5 shrink-0" />
                             {order.shippingAddress}
                           </p>
@@ -2120,7 +2120,7 @@ Thank you! ${E.heart}
                               variant="outline"
                               className={`h-7 px-2 text-xs bg-transparent ${
                                 order.ofdWhatsappSent
-                                  ? "border-zinc-700 text-zinc-500"
+                                  ? "border-zinc-700 text-zinc-400"
                                   : "border-sky-500/40 text-sky-400 hover:bg-sky-900/20"
                               }`}
                               onClick={(e) => {
@@ -2163,10 +2163,10 @@ Thank you! ${E.heart}
                             <span>
                               <strong>Reason:</strong> {order.reasonDesc}
                               {order.reasonCode && (
-                                <span className="text-red-400/60 ml-1">({order.reasonCode})</span>
+                                <span className="text-red-400/80 ml-1">({order.reasonCode})</span>
                               )}
                               {order.attemptCount > 0 && (
-                                <span className="text-red-400/60 ml-1">
+                                <span className="text-red-400/80 ml-1">
                                   | {order.attemptCount} attempt{order.attemptCount !== 1 ? "s" : ""}
                                 </span>
                               )}
@@ -2183,7 +2183,7 @@ Thank you! ${E.heart}
                               className={`text-sm mb-4 px-3 py-2 rounded-lg inline-flex items-center gap-2 ${
                                 rw.isOpen
                                   ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                  : "bg-zinc-800 text-zinc-500 border border-zinc-700/50"
+                                  : "bg-zinc-800 text-zinc-400 border border-zinc-600/60"
                               }`}
                             >
                               {rw.isOpen ? (
@@ -2203,7 +2203,7 @@ Thank you! ${E.heart}
                             <Button
                               size="sm"
                               variant="outline"
-                              className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                              className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
                               disabled={
                                 actionLoading === `refresh-${order.id}`
                               }
@@ -2223,18 +2223,18 @@ Thank you! ${E.heart}
                             value={order.deliveryStatus}
                             onValueChange={(v) => handleStatusChange(order.id, v)}
                           >
-                            <SelectTrigger className="w-44 h-8 text-xs font-medium bg-zinc-800/60 border-zinc-700/50 text-zinc-200 [&_svg]:text-current">
+                            <SelectTrigger className="w-44 h-8 text-xs font-medium bg-zinc-800/60 border-zinc-600/60 text-zinc-200 [&_svg]:text-current">
                               <div className="flex items-center gap-1.5">
                                 {actionLoading === `status-${order.id}` ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
                                   <PencilLine className="h-3.5 w-3.5" />
                                 )}
-                                <span className="text-zinc-500">Set:</span>
+                                <span className="text-zinc-400">Set:</span>
                                 <SelectValue placeholder="status" />
                               </div>
                             </SelectTrigger>
-                            <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                            <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
                               <SelectItem value="In Transit" className="focus:bg-zinc-800">
                                 In Transit
                               </SelectItem>
@@ -2314,7 +2314,7 @@ Thank you! ${E.heart}
                                 <SelectValue />
                               </div>
                             </SelectTrigger>
-                            <SelectContent className="bg-zinc-900 border-zinc-700/50 text-zinc-300">
+                            <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
                               <SelectItem value="Air" className="text-sky-400 focus:bg-zinc-800 focus:text-sky-300">
                                 BY AIR
                               </SelectItem>
@@ -2528,7 +2528,7 @@ Thank you! ${E.heart}
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                                className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
                                 disabled={
                                   actionLoading === `email-${order.id}`
                                 }
@@ -2545,7 +2545,7 @@ Thank you! ${E.heart}
                               </Button>
                             )}
                           {order.deliveryEmailSent && (
-                            <span className="text-xs text-emerald-500 flex items-center gap-1.5 px-2 py-1">
+                            <span className="text-xs text-emerald-400 flex items-center gap-1.5 px-2 py-1">
                               <Check className="h-3.5 w-3.5" />
                               Delivery email sent
                             </span>
@@ -2554,7 +2554,7 @@ Thank you! ${E.heart}
                           {/* Review email */}
                           {order.deliveryStatus === "Delivered" &&
                             order.reviewEmailSent && (
-                              <span className="text-xs text-emerald-500 flex items-center gap-1.5 px-2 py-1">
+                              <span className="text-xs text-emerald-400 flex items-center gap-1.5 px-2 py-1">
                                 <Check className="h-3.5 w-3.5" />
                                 Review email sent
                               </span>
@@ -2571,7 +2571,7 @@ Thank you! ${E.heart}
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                                      className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
                                       disabled={actionLoading === `review-${order.id}`}
                                       onClick={() => handleSendReviewEmail(order.id)}
                                     >
@@ -2586,7 +2586,7 @@ Thank you! ${E.heart}
                                       <Button
                                         size="sm"
                                         variant="outline"
-                                        className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                                        className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
                                         onClick={() => handleWhatsAppReview(order)}
                                       >
                                         <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
@@ -2598,7 +2598,7 @@ Thank you! ${E.heart}
                               }
                               const daysLeft = Math.ceil((threeDays - elapsed) / (24 * 60 * 60 * 1000));
                               return (
-                                <span className="text-xs text-zinc-500 flex items-center gap-1.5 px-2 py-1">
+                                <span className="text-xs text-zinc-400 flex items-center gap-1.5 px-2 py-1">
                                   <Clock className="h-3.5 w-3.5" />
                                   Review email in {daysLeft}d
                                 </span>
@@ -2611,10 +2611,10 @@ Thank you! ${E.heart}
                           <div className="flex gap-2 items-center mb-4">
                             {order.rtoTrackingNumber ? (
                               <div className="text-sm flex items-center gap-2">
-                                <span className="text-zinc-500">
+                                <span className="text-zinc-400">
                                   RTO Tracking:
                                 </span>
-                                <code className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs border border-zinc-700/50 font-mono">
+                                <code className="bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded text-xs border border-zinc-600/60 font-mono">
                                   {order.rtoTrackingNumber}
                                 </code>
                               </div>
@@ -2622,7 +2622,7 @@ Thank you! ${E.heart}
                               <>
                                 <Input
                                   placeholder="Enter RTO tracking number"
-                                  className="w-64 h-8 text-sm bg-zinc-800/60 border-zinc-700/50 text-zinc-200 placeholder:text-zinc-600"
+                                  className="w-64 h-8 text-sm bg-zinc-800/60 border-zinc-600/60 text-zinc-200 placeholder:text-zinc-400"
                                   value={rtoInput[order.id] || ""}
                                   onChange={(e) =>
                                     setRtoInput((prev) => ({
@@ -2656,9 +2656,9 @@ Thank you! ${E.heart}
                         )}
 
                         {/* Courier Journey Toggle */}
-                        <div className="border-t border-zinc-800/60 pt-3 mt-2">
+                        <div className="border-t border-zinc-700/60 pt-3 mt-2">
                           <button
-                            className="flex items-center gap-2 text-xs font-medium text-zinc-500 uppercase tracking-wider hover:text-zinc-300 transition-colors w-full"
+                            className="flex items-center gap-2 text-xs font-medium text-zinc-400 uppercase tracking-wider hover:text-zinc-300 transition-colors w-full"
                             onClick={() =>
                               setTimelineOpen((prev) => {
                                 const next = new Set(prev);
@@ -2671,12 +2671,12 @@ Thank you! ${E.heart}
                             <Activity className="h-3.5 w-3.5" />
                             Courier Journey
                             {order.trackingTimeline?.length > 0 && (
-                              <span className="text-zinc-600">
+                              <span className="text-zinc-400">
                                 ({order.trackingTimeline.length} events)
                               </span>
                             )}
                             {order.lastUpdated && (
-                              <span className="text-zinc-600 ml-2">
+                              <span className="text-zinc-400 ml-2">
                                 · Last synced {formatDate(order.lastUpdated)}
                               </span>
                             )}
@@ -2712,7 +2712,7 @@ Thank you! ${E.heart}
           }
         }}
       >
-        <DialogContent className="bg-zinc-900 border-zinc-800 text-zinc-100">
+        <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100">
           <DialogHeader>
             <DialogTitle className="text-red-400">Cancel Order</DialogTitle>
           </DialogHeader>
@@ -2728,14 +2728,14 @@ Thank you! ${E.heart}
                 placeholder="Enter reason for cancellation..."
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                className="bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
               />
             </div>
             <div className="flex justify-end gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
                 onClick={() => {
                   setCancelDialogOrder(null);
                   setCancelReason("");
@@ -2809,30 +2809,30 @@ function AnalyticsSectionDark({ orders }: { orders: Order[] }) {
     <div className="space-y-6">
       {/* Key metrics row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-5">
-          <span className="text-xs text-zinc-500 uppercase tracking-wider">
+        <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-5">
+          <span className="text-xs text-zinc-400 uppercase tracking-wider">
             Delivery Rate
           </span>
           <div className="text-3xl font-bold text-emerald-400 mt-2">
             {deliveryRate}%
           </div>
-          <div className="text-xs text-zinc-600 mt-1">
+          <div className="text-xs text-zinc-400 mt-1">
             {delivered} of {total} orders
           </div>
         </div>
-        <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-5">
-          <span className="text-xs text-zinc-500 uppercase tracking-wider">
+        <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-5">
+          <span className="text-xs text-zinc-400 uppercase tracking-wider">
             RTO Rate
           </span>
           <div className="text-3xl font-bold text-purple-400 mt-2">
             {rtoRate}%
           </div>
-          <div className="text-xs text-zinc-600 mt-1">
+          <div className="text-xs text-zinc-400 mt-1">
             {rto} returns to origin
           </div>
         </div>
-        <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-5">
-          <span className="text-xs text-zinc-500 uppercase tracking-wider">
+        <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-5">
+          <span className="text-xs text-zinc-400 uppercase tracking-wider">
             COD Collection
           </span>
           <div className="text-3xl font-bold text-orange-400 mt-2">
@@ -2841,7 +2841,7 @@ function AnalyticsSectionDark({ orders }: { orders: Order[] }) {
               : 0}
             %
           </div>
-          <div className="text-xs text-zinc-600 mt-1">
+          <div className="text-xs text-zinc-400 mt-1">
             {codCollected} of {codOrders.length} collected
           </div>
         </div>
@@ -2850,8 +2850,8 @@ function AnalyticsSectionDark({ orders }: { orders: Order[] }) {
       {/* Two-column layout */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Payment method breakdown */}
-        <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-5">
-          <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-4">
+        <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-5">
+          <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wider mb-4">
             Payment Methods
           </h3>
           <div className="space-y-3">
@@ -2894,8 +2894,8 @@ function AnalyticsSectionDark({ orders }: { orders: Order[] }) {
         </div>
 
         {/* Top destinations */}
-        <div className="rounded-xl bg-zinc-900 border border-zinc-800/60 p-5">
-          <h3 className="text-xs font-medium text-zinc-500 uppercase tracking-wider mb-4">
+        <div className="rounded-xl bg-zinc-900 border border-zinc-700/60 p-5">
+          <h3 className="text-xs font-medium text-zinc-400 uppercase tracking-wider mb-4">
             Top Destinations
           </h3>
           {topCities.length > 0 ? (
@@ -2906,19 +2906,19 @@ function AnalyticsSectionDark({ orders }: { orders: Order[] }) {
                   className="flex items-center justify-between text-sm"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-zinc-600 w-4 text-right font-mono">
+                    <span className="text-xs text-zinc-400 w-4 text-right font-mono">
                       {index + 1}
                     </span>
                     <span className="text-zinc-300">{city}</span>
                   </div>
-                  <span className="text-zinc-500 font-mono text-xs">
+                  <span className="text-zinc-400 font-mono text-xs">
                     {count} order{count !== 1 ? "s" : ""}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-zinc-600">No data available</p>
+            <p className="text-sm text-zinc-400">No data available</p>
           )}
         </div>
       </div>
@@ -3212,7 +3212,7 @@ export default function DashboardCommandCenter() {
       {/* Main content area */}
       <main className="flex-1 overflow-y-auto">
         {/* Top bar */}
-        <header className="sticky top-0 z-20 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800/50">
+        <header className="sticky top-0 z-20 bg-zinc-950/80 backdrop-blur-md border-b border-zinc-600/60">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 lg:px-6 py-4">
             <div className="pl-12 lg:pl-0">
               <h1 className="text-lg font-semibold text-zinc-100 flex items-center gap-2">
@@ -3235,10 +3235,10 @@ export default function DashboardCommandCenter() {
                   </>
                 )}
               </h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 Shopify + DTDC tracking
                 {lastRefreshed && (
-                  <span className="text-zinc-600">
+                  <span className="text-zinc-400">
                     {" "}
                     | Last refreshed: {lastRefreshed}
                   </span>
@@ -3286,7 +3286,7 @@ export default function DashboardCommandCenter() {
                   size="sm"
                   onClick={handleBulkReviewEmails}
                   disabled={sendingReviews}
-                  className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
+                  className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
                 >
                   {sendingReviews ? (
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -3303,7 +3303,7 @@ export default function DashboardCommandCenter() {
                   variant="outline"
                   size="sm"
                   onClick={() => setShippingExportOpen(true)}
-                  className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
+                  className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
                 >
                   <Download className="h-3.5 w-3.5 mr-1.5" />
                   Export Invoice
@@ -3314,7 +3314,7 @@ export default function DashboardCommandCenter() {
                   variant="outline"
                   size="sm"
                   onClick={() => setDtdcExportOpen(true)}
-                  className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
+                  className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
                 >
                   <Share2 className="h-3.5 w-3.5 mr-1.5" />
                   Follow Ups
@@ -3325,7 +3325,7 @@ export default function DashboardCommandCenter() {
                 size="sm"
                 onClick={handleSync}
                 disabled={syncing}
-                className="border-zinc-700/50 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
+                className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 bg-transparent"
               >
                 {syncing ? (
                   <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -3370,7 +3370,7 @@ export default function DashboardCommandCenter() {
               <span className="flex-1">{message.text}</span>
               <button
                 onClick={() => setMessage(null)}
-                className="text-zinc-500 hover:text-zinc-300 shrink-0"
+                className="text-zinc-400 hover:text-zinc-300 shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -3393,7 +3393,7 @@ export default function DashboardCommandCenter() {
               </Button>
               <button
                 onClick={() => setPendingCodBanner([])}
-                className="text-zinc-500 hover:text-zinc-300 shrink-0"
+                className="text-zinc-400 hover:text-zinc-300 shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -3428,14 +3428,14 @@ export default function DashboardCommandCenter() {
                       <span className="text-sm font-semibold text-red-400">
                         {delayedOrders.length} order{delayedOrders.length !== 1 ? "s" : ""} delayed
                       </span>
-                      <span className="text-xs text-red-400/60">
+                      <span className="text-xs text-red-400/80">
                         — in transit for more than {delayThresholdDays} days
                       </span>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className={`text-xs ${showDelayedOnly ? "text-red-300 bg-red-500/20" : "text-red-400/70 hover:text-red-300 hover:bg-red-500/10"}`}
+                      className={`text-xs ${showDelayedOnly ? "text-red-300 bg-red-500/20" : "text-red-400/80 hover:text-red-300 hover:bg-red-500/10"}`}
                       onClick={(e) => { e.stopPropagation(); setShowDelayedOnly((prev) => !prev); }}
                     >
                       {showDelayedOnly ? "Show All" : "View Delayed Only"}
@@ -3453,7 +3453,7 @@ export default function DashboardCommandCenter() {
                             <span className="text-zinc-300">{order.customerName}</span>
                           </div>
                           <div className="flex items-center gap-3">
-                            <span className="text-zinc-500 text-xs">{order.destinationCity || "-"}</span>
+                            <span className="text-zinc-400 text-xs">{order.destinationCity || "-"}</span>
                             <span className="text-red-400 font-medium text-xs">
                               {getDaysInTransit(order)}d
                             </span>
@@ -3461,7 +3461,7 @@ export default function DashboardCommandCenter() {
                         </div>
                       ))}
                       {delayedOrders.length > 5 && (
-                        <p className="text-xs text-red-400/50 px-3 pt-1">
+                        <p className="text-xs text-red-400/80 px-3 pt-1">
                           +{delayedOrders.length - 5} more delayed order{delayedOrders.length - 5 !== 1 ? "s" : ""}
                         </p>
                       )}
@@ -3500,7 +3500,7 @@ export default function DashboardCommandCenter() {
 
               {/* Orders Table */}
               {loading ? (
-                <div className="flex items-center justify-center py-16 text-zinc-500">
+                <div className="flex items-center justify-center py-16 text-zinc-400">
                   <Loader2 className="h-6 w-6 mr-2 animate-spin" />
                   Loading orders...
                 </div>
@@ -3532,7 +3532,7 @@ export default function DashboardCommandCenter() {
 
         {/* Delay notification dialog */}
         <Dialog open={delayDialogOpen} onOpenChange={setDelayDialogOpen}>
-          <DialogContent className="bg-zinc-900 border-zinc-800 text-zinc-100 max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100 max-w-lg max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-zinc-100">
                 <Bell className="h-5 w-5 text-red-400" />
@@ -3545,16 +3545,16 @@ export default function DashboardCommandCenter() {
               </DialogTitle>
             </DialogHeader>
             {delayedOrders.length === 0 ? (
-              <div className="text-center py-8 text-zinc-500">
-                <CircleCheck className="h-10 w-10 mx-auto mb-3 text-emerald-500/50" />
+              <div className="text-center py-8 text-zinc-400">
+                <CircleCheck className="h-10 w-10 mx-auto mb-3 text-emerald-400/70" />
                 <p className="text-sm">No delayed orders</p>
-                <p className="text-xs text-zinc-600 mt-1">
+                <p className="text-xs text-zinc-400 mt-1">
                   All orders within {delayThresholdDays}-day threshold
                 </p>
               </div>
             ) : (
               <div className="space-y-2 mt-2">
-                <p className="text-xs text-zinc-500 mb-3">
+                <p className="text-xs text-zinc-400 mb-3">
                   Orders in transit for more than {delayThresholdDays} days since fulfillment
                 </p>
                 {delayedOrders.map((order) => (
@@ -3567,7 +3567,7 @@ export default function DashboardCommandCenter() {
                         <span className="text-sm font-medium text-zinc-200">{order.orderNumber}</span>
                         <StatusBadgeDark status={order.deliveryStatus} />
                       </div>
-                      <div className="text-xs text-zinc-500">
+                      <div className="text-xs text-zinc-400">
                         {order.customerName} — {order.destinationCity || "Unknown"}
                       </div>
                     </div>
@@ -3575,7 +3575,7 @@ export default function DashboardCommandCenter() {
                       <div className="text-lg font-bold text-red-400">
                         {getDaysInTransit(order)}d
                       </div>
-                      <div className="text-[10px] text-zinc-600">in transit</div>
+                      <div className="text-[10px] text-zinc-400">in transit</div>
                     </div>
                   </div>
                 ))}
@@ -3592,7 +3592,7 @@ export default function DashboardCommandCenter() {
           }
           setSettingsDialogOpen(open);
         }}>
-          <DialogContent className="bg-zinc-900 border-zinc-800 text-zinc-100 max-w-xl">
+          <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100 max-w-xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-zinc-100">
                 <Settings className="h-5 w-5 text-zinc-400" />
@@ -3607,7 +3607,7 @@ export default function DashboardCommandCenter() {
                 className={`flex-1 text-xs font-medium px-3 py-1.5 rounded-md transition-all ${
                   settingsTab === "alerts"
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                    : "text-zinc-500 hover:text-zinc-300"
+                    : "text-zinc-400 hover:text-zinc-300"
                 }`}
               >
                 Alerts
@@ -3617,7 +3617,7 @@ export default function DashboardCommandCenter() {
                 className={`flex-1 text-xs font-medium px-3 py-1.5 rounded-md transition-all ${
                   settingsTab === "shipping"
                     ? "bg-zinc-700 text-zinc-100 shadow-sm"
-                    : "text-zinc-500 hover:text-zinc-300"
+                    : "text-zinc-400 hover:text-zinc-300"
                 }`}
               >
                 Shipping Rates
@@ -3638,11 +3638,11 @@ export default function DashboardCommandCenter() {
                       value={thresholdInput}
                       onChange={(e) => setThresholdInput(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleSaveThreshold()}
-                      className="w-24 h-9 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 text-center"
+                      className="w-24 h-9 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 text-center"
                     />
-                    <span className="text-sm text-zinc-500">days in transit</span>
+                    <span className="text-sm text-zinc-400">days in transit</span>
                   </div>
-                  <p className="text-xs text-zinc-600 mt-2">
+                  <p className="text-xs text-zinc-400 mt-2">
                     Currently set to {delayThresholdDays} day{delayThresholdDays !== 1 ? "s" : ""}
                   </p>
                 </div>

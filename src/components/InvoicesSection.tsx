@@ -457,18 +457,18 @@ export function InvoicesSection() {
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-blue-400" />
           <h2 className="text-lg font-semibold text-zinc-100">Invoices</h2>
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-zinc-400">
             {filtered.length} issued
           </span>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
             <Input
               placeholder="Search invoice / order / customer"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-9 pl-8 w-64 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+              className="h-9 pl-8 w-64 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
             />
           </div>
           <Button
@@ -531,27 +531,27 @@ export function InvoicesSection() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {/* Date-range merged-PDF export */}
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             Download range (retail + wholesale, merged PDF)
           </div>
           <div className="flex items-end gap-2 flex-wrap">
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] text-zinc-500">From</label>
+              <label className="text-[11px] text-zinc-400">From</label>
               <Input
                 type="date"
                 value={rangeStart}
                 onChange={(e) => setRangeStart(e.target.value)}
-                className="h-9 w-40 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                className="h-9 w-40 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] text-zinc-500">To</label>
+              <label className="text-[11px] text-zinc-400">To</label>
               <Input
                 type="date"
                 value={rangeEnd}
                 onChange={(e) => setRangeEnd(e.target.value)}
-                className="h-9 w-40 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                className="h-9 w-40 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
               />
             </div>
             <Button
@@ -583,7 +583,7 @@ export function InvoicesSection() {
               Return notes
             </Button>
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-400">
             Includes every paid order in the range — generates invoice numbers for
             any not yet invoiced. Large ranges may take a while.
             <br />
@@ -596,20 +596,20 @@ export function InvoicesSection() {
         </div>
 
         {/* Per-FY starting invoice number */}
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             Starting number {fy && `· FY ${fy}`}
           </div>
           <div className="flex items-end gap-2 flex-wrap">
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] text-zinc-500">First invoice #</label>
+              <label className="text-[11px] text-zinc-400">First invoice #</label>
               <Input
                 type="number"
                 min={1}
                 value={startInput}
                 onChange={(e) => setStartInput(e.target.value)}
                 placeholder={String(currentMaxSeq + 1)}
-                className="h-9 w-40 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                className="h-9 w-40 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
               />
             </div>
             <Button
@@ -625,7 +625,7 @@ export function InvoicesSection() {
               Save
             </Button>
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-400">
             {startMsg ||
               (currentMaxSeq > 0
                 ? `Highest issued this FY: #${currentMaxSeq}. New number must be greater.`
@@ -634,17 +634,17 @@ export function InvoicesSection() {
         </div>
 
         {/* GSTR-1 HSN-wise summary (Excel) */}
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             GSTR-1 HSN summary (Excel)
           </div>
           <div className="flex items-end gap-2 flex-wrap">
             <div className="flex flex-col gap-1">
-              <label className="text-[11px] text-zinc-500">Quarter</label>
+              <label className="text-[11px] text-zinc-400">Quarter</label>
               <select
                 value={gstQuarter}
                 onChange={(e) => setGstQuarter(e.target.value)}
-                className="h-9 w-44 rounded-md bg-zinc-800/60 border border-zinc-700/50 text-zinc-200 px-2 text-sm"
+                className="h-9 w-44 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 px-2 text-sm"
               >
                 {GST_QUARTERS.map((q, i) => (
                   <option key={q.start} value={String(i)}>
@@ -668,13 +668,13 @@ export function InvoicesSection() {
               GSTR-1 Excel
             </Button>
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-zinc-400">
             HSN-wise outward supplies split by state — pieces, taxable value & tax.
             Read-only; may take a while.
           </p>
         </div>
         {/* COD fee display toggle */}
-        <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/40 p-3 space-y-2">
+        <div className="rounded-lg border border-zinc-700/60 bg-zinc-900/40 p-3 space-y-2">
           <div className="text-xs font-semibold text-zinc-300 uppercase tracking-wide">
             COD fee on invoices
           </div>
@@ -688,7 +688,7 @@ export function InvoicesSection() {
             />
             <span>
               Show COD fee on invoices
-              <span className="block text-[11px] text-zinc-500">
+              <span className="block text-[11px] text-zinc-400">
                 {hideCodFee
                   ? "Off — COD fee line is excluded from invoice PDFs and GSTR-1 summary."
                   : "On — COD fee is printed as a taxable shipping line."}
@@ -719,7 +719,7 @@ export function InvoicesSection() {
               "rounded-full px-3 py-1 text-xs transition-colors " +
               (typeFilter === key
                 ? "bg-blue-500/15 text-blue-300 border border-blue-500/40"
-                : "bg-zinc-800/60 text-zinc-400 border border-zinc-700/50 hover:text-zinc-200")
+                : "bg-zinc-800/60 text-zinc-400 border border-zinc-600/60 hover:text-zinc-200")
             }
           >
             {label}
@@ -727,10 +727,10 @@ export function InvoicesSection() {
         ))}
       </div>
 
-      <div className="rounded-lg border border-zinc-800/60 overflow-hidden">
+      <div className="rounded-lg border border-zinc-700/60 overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="border-zinc-800/60 hover:bg-transparent">
+            <TableRow className="border-zinc-700/60 hover:bg-transparent">
               <TableHead className="text-zinc-400">Invoice No.</TableHead>
               <TableHead className="text-zinc-400">Date</TableHead>
               <TableHead className="text-zinc-400">Type</TableHead>
@@ -746,7 +746,7 @@ export function InvoicesSection() {
           <TableBody>
             {!loading && filtered.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={10} className="text-center text-zinc-500 py-10">
+                <TableCell colSpan={10} className="text-center text-zinc-400 py-10">
                   {invoices.length === 0
                     ? "No invoices issued yet. Download one from an order in the Orders tab."
                     : "No invoices match your search."}
@@ -758,7 +758,7 @@ export function InvoicesSection() {
               return (
                 <TableRow
                   key={inv.invoiceNo}
-                  className="border-zinc-800/40 hover:bg-zinc-800/40"
+                  className="border-zinc-700/40 hover:bg-zinc-800/40"
                 >
                   <TableCell className="font-medium text-zinc-200">
                     {inv.invoiceNo}
@@ -953,10 +953,10 @@ export function InvoicesSection() {
                       {l.title}
                       {l.variantTitle ? ` (${l.variantTitle})` : ""}
                     </div>
-                    <div className="text-xs text-zinc-500">qty {l.qty}</div>
+                    <div className="text-xs text-zinc-400">qty {l.qty}</div>
                   </div>
                   <div className="relative w-32">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-zinc-500">₹</span>
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-zinc-400">₹</span>
                     <Input
                       type="number"
                       value={l.unitPrice}
@@ -987,7 +987,7 @@ export function InvoicesSection() {
                 </select>
               </div>
               {overrideLines.length > 0 && (
-                <div className="text-xs text-zinc-500 space-y-0.5 pt-1 border-t border-zinc-800">
+                <div className="text-xs text-zinc-400 space-y-0.5 pt-1 border-t border-zinc-700">
                   <div>
                     New invoice total:{" "}
                     <span className="text-zinc-300">

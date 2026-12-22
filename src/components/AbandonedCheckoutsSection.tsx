@@ -310,7 +310,7 @@ ${recoveryLine}-- Team Urban Naari`;
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64 text-zinc-500">
+      <div className="flex items-center justify-center h-64 text-zinc-400">
         <Loader2 className="h-6 w-6 animate-spin mr-2" />
         Loading abandoned checkouts...
       </div>
@@ -327,7 +327,7 @@ ${recoveryLine}-- Team Urban Naari`;
             Abandoned Checkouts
           </h2>
           {displayed.length > 0 && (
-            <p className="text-xs text-zinc-500 mt-0.5">
+            <p className="text-xs text-zinc-400 mt-0.5">
               {displayed.length} abandoned ·{" "}
               ₹{Math.round(totalValue).toLocaleString("en-IN")} potential ·{" "}
               {messagedCount} messaged
@@ -363,7 +363,7 @@ ${recoveryLine}-- Team Urban Naari`;
       )}
 
       {displayed.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-48 text-zinc-500 space-y-2">
+        <div className="flex flex-col items-center justify-center h-48 text-zinc-400 space-y-2">
           <ShoppingCart className="h-10 w-10 text-zinc-700" />
           <p className="text-sm">
             {hideNoPhone
@@ -372,17 +372,17 @@ ${recoveryLine}-- Team Urban Naari`;
           </p>
         </div>
       ) : (
-        <div className="rounded-xl border border-zinc-800/60 overflow-hidden">
+        <div className="rounded-xl border border-zinc-700/60 overflow-hidden">
           <Table>
             <TableHeader>
-              <TableRow className="border-zinc-800/60 hover:bg-transparent">
-                <TableHead className="text-zinc-500 font-medium w-8" />
-                <TableHead className="text-zinc-500 font-medium">Customer</TableHead>
-                <TableHead className="text-zinc-500 font-medium">Phone</TableHead>
-                <TableHead className="text-zinc-500 font-medium">Cart Value</TableHead>
-                <TableHead className="text-zinc-500 font-medium">Items</TableHead>
-                <TableHead className="text-zinc-500 font-medium">Abandoned</TableHead>
-                <TableHead className="text-zinc-500 font-medium text-right">WhatsApp</TableHead>
+              <TableRow className="border-zinc-700/60 hover:bg-transparent">
+                <TableHead className="text-zinc-400 font-medium w-8" />
+                <TableHead className="text-zinc-400 font-medium">Customer</TableHead>
+                <TableHead className="text-zinc-400 font-medium">Phone</TableHead>
+                <TableHead className="text-zinc-400 font-medium">Cart Value</TableHead>
+                <TableHead className="text-zinc-400 font-medium">Items</TableHead>
+                <TableHead className="text-zinc-400 font-medium">Abandoned</TableHead>
+                <TableHead className="text-zinc-400 font-medium text-right">WhatsApp</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -396,12 +396,12 @@ ${recoveryLine}-- Team Urban Naari`;
                 return (
                   <Fragment key={checkout.id}>
                     <TableRow
-                      className="border-zinc-800/40 hover:bg-zinc-800/30 cursor-pointer"
+                      className="border-zinc-700/40 hover:bg-zinc-800/30 cursor-pointer"
                       onClick={() =>
                         setExpandedId(isExpanded ? null : checkout.id)
                       }
                     >
-                      <TableCell className="text-zinc-600 py-3">
+                      <TableCell className="text-zinc-400 py-3">
                         {isExpanded ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
@@ -413,7 +413,7 @@ ${recoveryLine}-- Team Urban Naari`;
                           {checkout.customerName}
                         </span>
                         {checkout.customerEmail && (
-                          <p className="text-xs text-zinc-500 mt-0.5">
+                          <p className="text-xs text-zinc-400 mt-0.5">
                             {checkout.customerEmail}
                           </p>
                         )}
@@ -422,7 +422,7 @@ ${recoveryLine}-- Team Urban Naari`;
                         {hasPhone ? (
                           checkout.customerPhone
                         ) : (
-                          <span className="text-zinc-600 italic text-xs">
+                          <span className="text-zinc-400 italic text-xs">
                             no phone
                           </span>
                         )}
@@ -436,7 +436,7 @@ ${recoveryLine}-- Team Urban Naari`;
                         {checkout.lineItems.length} item
                         {checkout.lineItems.length !== 1 ? "s" : ""}
                       </TableCell>
-                      <TableCell className="py-3 text-sm text-zinc-500">
+                      <TableCell className="py-3 text-sm text-zinc-400">
                         <div className="flex items-center gap-2">
                           <span>{timeAgo(checkout.updatedAt)}</span>
                           {isStillActive && (
@@ -466,7 +466,7 @@ ${recoveryLine}-- Team Urban Naari`;
                             }}
                             className={`h-7 px-2.5 text-xs border disabled:opacity-40 ${
                               checkout.waMessageSent
-                                ? "bg-zinc-800/60 hover:bg-zinc-700/60 text-zinc-400 border-zinc-700/50"
+                                ? "bg-zinc-800/60 hover:bg-zinc-700/60 text-zinc-400 border-zinc-600/60"
                                 : "bg-green-600/20 hover:bg-green-600/30 text-green-400 border-green-600/30"
                             }`}
                             variant="outline"
@@ -478,14 +478,14 @@ ${recoveryLine}-- Team Urban Naari`;
                       </TableCell>
                     </TableRow>
                     {isExpanded && (
-                      <TableRow className="border-zinc-800/40 bg-zinc-900/50">
+                      <TableRow className="border-zinc-700/40 bg-zinc-900/50">
                         <TableCell colSpan={7} className="py-3 px-6">
                           <div className="space-y-1">
-                            <p className="text-xs text-zinc-500 font-medium mb-2">
+                            <p className="text-xs text-zinc-400 font-medium mb-2">
                               Cart items
                             </p>
                             {checkout.lineItems.length === 0 ? (
-                              <p className="text-xs text-zinc-600">
+                              <p className="text-xs text-zinc-400">
                                 No items available
                               </p>
                             ) : (
@@ -497,12 +497,12 @@ ${recoveryLine}-- Team Urban Naari`;
                                   <span className="text-zinc-300">
                                     {li.title}
                                     {li.variantTitle && (
-                                      <span className="text-zinc-500">
+                                      <span className="text-zinc-400">
                                         {" "}
                                         ({li.variantTitle})
                                       </span>
                                     )}
-                                    <span className="text-zinc-500">
+                                    <span className="text-zinc-400">
                                       {" "}
                                       × {li.quantity}
                                     </span>
@@ -514,7 +514,7 @@ ${recoveryLine}-- Team Urban Naari`;
                               ))
                             )}
                             {checkout.checkoutUrl && (
-                              <div className="mt-3 pt-3 border-t border-zinc-800/60">
+                              <div className="mt-3 pt-3 border-t border-zinc-700/60">
                                 <a
                                   href={checkout.checkoutUrl}
                                   target="_blank"

@@ -8,71 +8,71 @@ const statusConfig: Record<
   { className: string; label: string }
 > = {
   Unfulfilled: {
-    className: "bg-orange-100 text-orange-800 border-orange-300",
+    className: "bg-orange-500/15 text-orange-300 border-orange-500/40",
     label: "Unfulfilled",
   },
   Booked: {
-    className: "bg-yellow-100 text-yellow-800 border-yellow-300",
+    className: "bg-yellow-500/15 text-yellow-300 border-yellow-500/40",
     label: "Booked",
   },
   "Picked Up": {
-    className: "bg-yellow-100 text-yellow-800 border-yellow-300",
+    className: "bg-yellow-500/15 text-yellow-300 border-yellow-500/40",
     label: "Picked Up",
   },
   "In Transit": {
-    className: "bg-blue-100 text-blue-800 border-blue-300",
+    className: "bg-blue-500/15 text-blue-300 border-blue-500/40",
     label: "In Transit",
   },
   "At Destination": {
-    className: "bg-orange-100 text-orange-800 border-orange-300",
+    className: "bg-orange-500/15 text-orange-300 border-orange-500/40",
     label: "At Destination",
   },
   "Out for Delivery": {
-    className: "bg-orange-100 text-orange-800 border-orange-300",
+    className: "bg-orange-500/15 text-orange-300 border-orange-500/40",
     label: "Out for Delivery",
   },
   Delivered: {
-    className: "bg-green-100 text-green-800 border-green-300",
+    className: "bg-green-500/15 text-green-300 border-green-500/40",
     label: "Delivered",
   },
   Undelivered: {
-    className: "bg-red-100 text-red-800 border-red-300",
+    className: "bg-red-500/15 text-red-300 border-red-500/40",
     label: "Undelivered",
   },
   RTO: {
-    className: "bg-purple-100 text-purple-800 border-purple-300",
+    className: "bg-purple-500/15 text-purple-300 border-purple-500/40",
     label: "RTO",
   },
   "RTO Confirmed": {
-    className: "bg-purple-100 text-purple-800 border-purple-300",
+    className: "bg-purple-500/15 text-purple-300 border-purple-500/40",
     label: "RTO Confirmed",
   },
   "RTO Received": {
-    className: "bg-purple-100 text-purple-800 border-purple-300",
+    className: "bg-purple-500/15 text-purple-300 border-purple-500/40",
     label: "RTO Received",
   },
   "Return Initiated": {
-    className: "bg-rose-100 text-rose-800 border-rose-300",
+    className: "bg-rose-500/15 text-rose-300 border-rose-500/40",
     label: "Return Initiated",
   },
   "Return Complete": {
-    className: "bg-teal-100 text-teal-800 border-teal-300",
+    className: "bg-teal-500/15 text-teal-300 border-teal-500/40",
     label: "Return Complete",
   },
   "Video Received": {
-    className: "bg-indigo-100 text-indigo-800 border-indigo-300",
+    className: "bg-indigo-500/15 text-indigo-300 border-indigo-500/40",
     label: "Video Received",
   },
   "Product Received Back": {
-    className: "bg-cyan-100 text-cyan-800 border-cyan-300",
+    className: "bg-cyan-500/15 text-cyan-300 border-cyan-500/40",
     label: "Product Received Back",
   },
   Completed: {
-    className: "bg-zinc-100 text-zinc-800 border-zinc-300",
+    className: "bg-zinc-500/15 text-zinc-300 border-zinc-500/40",
     label: "Completed",
   },
   Cancelled: {
-    className: "bg-red-100 text-red-800 border-red-300",
+    className: "bg-red-500/15 text-red-300 border-red-500/40",
     label: "Cancelled",
   },
 };

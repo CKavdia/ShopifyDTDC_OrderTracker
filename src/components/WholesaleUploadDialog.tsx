@@ -316,7 +316,7 @@ export function WholesaleUploadDialog({
                 </>
               )}
             </Button>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-zinc-400">
               Details are read from the PDF text layer — scanned images
               won&apos;t parse; type those manually after picking the files.
             </p>
@@ -348,7 +348,7 @@ export function WholesaleUploadDialog({
                   )}
                   {!d.result && (
                     <button
-                      className="text-zinc-500 hover:text-zinc-300 shrink-0"
+                      className="text-zinc-400 hover:text-zinc-300 shrink-0"
                       title="Remove this file"
                       disabled={d.saving || savingAll}
                       onClick={() =>
@@ -380,7 +380,7 @@ export function WholesaleUploadDialog({
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           Invoice date
                         </label>
                         <Input
@@ -390,7 +390,7 @@ export function WholesaleUploadDialog({
                             setField(d.id, "invoiceDate", e.target.value)
                           }
                           className={
-                            "h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 " +
+                            "h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 " +
                             (missingLabel(d, "date") && !d.form.invoiceDate
                               ? "border-amber-500/50"
                               : "")
@@ -398,7 +398,7 @@ export function WholesaleUploadDialog({
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           Original no. (reference)
                         </label>
                         <Input
@@ -406,11 +406,11 @@ export function WholesaleUploadDialog({
                           onChange={(e) =>
                             setField(d.id, "reference", e.target.value)
                           }
-                          className="h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                          className="h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           Customer
                         </label>
                         <Input
@@ -419,7 +419,7 @@ export function WholesaleUploadDialog({
                             setField(d.id, "customerName", e.target.value)
                           }
                           className={
-                            "h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 " +
+                            "h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 " +
                             (missingLabel(d, "customer") && !d.form.customerName
                               ? "border-amber-500/50"
                               : "")
@@ -427,7 +427,7 @@ export function WholesaleUploadDialog({
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           Buyer GSTIN
                         </label>
                         <Input
@@ -440,11 +440,11 @@ export function WholesaleUploadDialog({
                             )
                           }
                           placeholder="Optional (B2C)"
-                          className="h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                          className="h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           State
                         </label>
                         <select
@@ -452,7 +452,7 @@ export function WholesaleUploadDialog({
                           onChange={(e) =>
                             setField(d.id, "stateCode", e.target.value)
                           }
-                          className="h-8 rounded-md bg-zinc-800/60 border border-zinc-700/50 text-zinc-200 px-2 text-sm"
+                          className="h-8 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 px-2 text-sm"
                         >
                           <option value="">Select…</option>
                           {STATE_OPTIONS.map((s) => (
@@ -463,7 +463,7 @@ export function WholesaleUploadDialog({
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           HSN/SAC
                         </label>
                         <Input
@@ -476,11 +476,11 @@ export function WholesaleUploadDialog({
                             )
                           }
                           placeholder="For the GSTR-1 summary"
-                          className="h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200"
+                          className="h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-[11px] text-zinc-500">
+                        <label className="text-[11px] text-zinc-400">
                           Total qty (pcs)
                         </label>
                         <Input
@@ -493,14 +493,14 @@ export function WholesaleUploadDialog({
                           }
                           placeholder="For the GSTR-1 quantity"
                           className={
-                            "h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 " +
+                            "h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 " +
                             (!d.form.quantity ? "border-amber-500/50" : "")
                           }
                         />
                       </div>
                       {amountFields.map(([k, label]) => (
                         <div key={k} className="flex flex-col gap-1">
-                          <label className="text-[11px] text-zinc-500">
+                          <label className="text-[11px] text-zinc-400">
                             {label}
                           </label>
                           <Input
@@ -510,7 +510,7 @@ export function WholesaleUploadDialog({
                             value={d.form[k]}
                             onChange={(e) => setField(d.id, k, e.target.value)}
                             className={
-                              "h-8 bg-zinc-800/60 border-zinc-700/50 text-zinc-200 " +
+                              "h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-200 " +
                               (!d.form[k] ? "border-amber-500/50" : "")
                             }
                           />
@@ -563,7 +563,7 @@ export function WholesaleUploadDialog({
                 .filter((d) => d.result)
                 .map((d) => (
                   <div key={d.id} className="flex items-center gap-2 text-sm">
-                    <span className="text-zinc-500 text-xs flex-1 truncate">
+                    <span className="text-zinc-400 text-xs flex-1 truncate">
                       {d.filename}
                     </span>
                     <span className="font-medium text-zinc-100">
@@ -597,7 +597,7 @@ export function WholesaleUploadDialog({
               const list = [...byNew.values()];
               if (list.length === 0)
                 return (
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-400">
                     No other invoice numbers changed.
                   </p>
                 );
@@ -609,10 +609,10 @@ export function WholesaleUploadDialog({
                   </div>
                   {list.map((r) => (
                     <div key={r.invoiceNo} className="flex gap-2">
-                      <span className="text-zinc-500 w-24 shrink-0">
+                      <span className="text-zinc-400 w-24 shrink-0">
                         {r.invoiceDate}
                       </span>
-                      <span className="text-zinc-500 flex-1 truncate">
+                      <span className="text-zinc-400 flex-1 truncate">
                         {r.customerName}
                       </span>
                       <span>

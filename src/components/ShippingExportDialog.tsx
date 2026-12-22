@@ -180,7 +180,7 @@ export function ShippingExportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col bg-zinc-950 border-zinc-800 text-zinc-100">
+      <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col bg-zinc-950 border-zinc-700 text-zinc-100">
         <DialogHeader>
           <DialogTitle className="text-zinc-100 text-base font-semibold">
             Export Shipping Invoice
@@ -188,15 +188,15 @@ export function ShippingExportDialog({
         </DialogHeader>
 
         {exportableOrders.length === 0 ? (
-          <p className="text-zinc-500 text-sm py-4">
+          <p className="text-zinc-400 text-sm py-4">
             No orders with weight and shipping mode set. Enter weight for orders first.
           </p>
         ) : (
           <>
-            <div className="overflow-auto max-h-[45vh] rounded-lg border border-zinc-800 bg-zinc-900/50">
+            <div className="overflow-auto max-h-[45vh] rounded-lg border border-zinc-700 bg-zinc-900/50">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10">
-                  <tr className="bg-zinc-900 border-b border-zinc-800">
+                  <tr className="bg-zinc-900 border-b border-zinc-700">
                     <th className="w-10 px-3 py-2.5 text-left">
                       <button
                         onClick={toggleAll}
@@ -213,25 +213,25 @@ export function ShippingExportDialog({
                         ) : null}
                       </button>
                     </th>
-                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Order
                     </th>
-                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Customer
                     </th>
-                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Pay
                     </th>
-                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-left text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Mode
                     </th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Weight
                     </th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Total
                     </th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                    <th className="px-3 py-2.5 text-right text-[11px] font-medium text-zinc-400 uppercase tracking-wider">
                       Shipping
                     </th>
                   </tr>
@@ -243,7 +243,7 @@ export function ShippingExportDialog({
                     return (
                       <tr
                         key={order.id}
-                        className={`cursor-pointer transition-all duration-100 border-b border-zinc-800/60 last:border-b-0 ${
+                        className={`cursor-pointer transition-all duration-100 border-b border-zinc-700/60 last:border-b-0 ${
                           isSelected
                             ? "bg-zinc-800/70 hover:bg-zinc-800/90"
                             : "bg-transparent opacity-40 hover:opacity-60"
@@ -292,8 +292,8 @@ export function ShippingExportDialog({
             </div>
 
             {/* Summary */}
-            <div className="flex items-center justify-between bg-zinc-900 rounded-lg px-4 py-2.5 border border-zinc-800">
-              <span className="text-xs text-zinc-500">
+            <div className="flex items-center justify-between bg-zinc-900 rounded-lg px-4 py-2.5 border border-zinc-700">
+              <span className="text-xs text-zinc-400">
                 {selected.size} of {exportableOrders.length} orders
               </span>
               <div className="flex items-center gap-4 text-xs">
