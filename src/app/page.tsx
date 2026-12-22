@@ -139,8 +139,14 @@ Thank you! ${E.heart}
 function lineItemsToText(items: OrderLineItem[]): string {
   return items
     .map((li) => {
-      const size = li.variantTitle ? ` (${li.variantTitle})` : "";
-      return `- ${li.title}${size} x ${li.quantity}`;
+      // Sizes matter most in confirmation messages; fall back to the variant
+      // label when the product has no size-ish options.
+      const sizeOptions = li.options?.filter((o) => /size/i.test(o.name)) || [];
+      const size = sizeOptions.length
+        ? sizeOptions.map((o) => o.value).join(" / ")
+        : li.variantTitle;
+      const sizeText = size ? ` (${size})` : "";
+      return `- ${li.title}${sizeText} x ${li.quantity}`;
     })
     .join("\n");
 }
@@ -1694,10 +1700,10 @@ Thank you! ${E.heart}
                       )}
                       {order.remark && (
                         <p
-                          className="text-[11px] text-zinc-500 mt-0.5 flex items-center gap-1 max-w-[220px] truncate"
+                          className="text-xs text-zinc-400 mt-1 flex items-center gap-1 max-w-[240px] truncate"
                           title={order.remark}
                         >
-                          <PencilLine className="h-2.5 w-2.5 shrink-0" />
+                          <PencilLine className="h-3 w-3 shrink-0 text-zinc-500" />
                           {order.remark}
                         </p>
                       )}
@@ -1762,23 +1768,41 @@ Thank you! ${E.heart}
                           ) : cachedLineItems[order.id].length === 0 ? (
                             <p className="text-xs text-zinc-500">No items</p>
                           ) : (
-                            <ul className="space-y-1">
+                            <ul className="space-y-1.5">
                               {cachedLineItems[order.id].map((li, idx) => (
                                 <li
                                   key={`${li.title}-${li.variantTitle}-${idx}`}
-                                  className="text-sm text-zinc-300 flex items-baseline gap-2"
+                                  className="text-sm text-zinc-300"
                                 >
-                                  <span>
+                                  <span className="font-medium">
                                     {li.title}
-                                    {li.variantTitle && (
-                                      <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                                        {li.variantTitle}
-                                      </span>
-                                    )}
                                   </span>
-                                  <span className="text-xs text-zinc-500">
+                                  <span className="text-xs text-zinc-500 ml-2">
                                     × {li.quantity}
                                   </span>
+                                  {li.options?.length > 0 ? (
+                                    <span className="text-xs text-zinc-400 block mt-0.5">
+                                      {li.options.map((o, i) => (
+                                        <span key={`${o.name}-${i}`}>
+                                          {i > 0 && (
+                                            <span className="text-zinc-600 mx-1.5">
+                                              ·
+                                            </span>
+                                          )}
+                                          <span className="text-zinc-500">
+                                            {o.name}:
+                                          </span>{" "}
+                                          <span className="text-zinc-200">
+                                            {o.value}
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </span>
+                                  ) : li.variantTitle ? (
+                                    <span className="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-blue-500/15 text-blue-300 border border-blue-500/30">
+                                      {li.variantTitle}
+                                    </span>
+                                  ) : null}
                                 </li>
                               ))}
                             </ul>

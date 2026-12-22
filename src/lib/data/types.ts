@@ -39,11 +39,13 @@ export interface ExtraTracking {
 }
 
 // One line of an order as Shopify reports it (fetched live via
-// /api/orders/[id]/line-items). variantTitle carries the size / colour.
+// /api/orders/[id]/line-items). `options` are the variant's selected choices
+// ("Top Size: 4XL", …); variantTitle is the merchant's variant label.
 export interface OrderLineItem {
   title: string;
   quantity: number;
   variantTitle: string;
+  options: Array<{ name: string; value: string }>;
 }
 
 export interface Order {
