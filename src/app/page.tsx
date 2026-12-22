@@ -83,6 +83,10 @@ import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable, OrderLine
 // --- CONSTANTS ---
 const AUTO_REFRESH_INTERVAL = 30 * 60 * 1000; // 30 minutes
 const SHOPIFY_STORE_URL = process.env.NEXT_PUBLIC_SHOPIFY_STORE_URL || "";
+// Public storefront domain shown to customers (WhatsApp messages, product
+// links). The myshopify.com admin domain works too, but the branded domain
+// reads better; override with NEXT_PUBLIC_STOREFRONT_URL.
+const STOREFRONT_URL = process.env.NEXT_PUBLIC_STOREFRONT_URL || "urbannaari.co.in";
 const DEFAULT_DELAYED_THRESHOLD_DAYS = 7;
 
 type Tab = "orders" | "influencer" | "abandoned" | "analytics" | "invoices";
@@ -152,8 +156,8 @@ function lineItemsToText(items: OrderLineItem[]): string {
       let line = `- ${li.title}${detailText} x ${li.quantity}`;
       // Product link on its own line — WhatsApp auto-links it, so the
       // customer can open the product page directly from the message.
-      if (li.productHandle && SHOPIFY_STORE_URL) {
-        line += `\nhttps://${SHOPIFY_STORE_URL}/products/${li.productHandle}`;
+      if (li.productHandle) {
+        line += `\nhttps://${STOREFRONT_URL}/products/${li.productHandle}`;
       }
       return line;
     })
@@ -1790,9 +1794,9 @@ Thank you! ${E.heart}
                                   key={`${li.title}-${li.variantTitle}-${idx}`}
                                   className="text-sm text-zinc-300"
                                 >
-                                  {li.productHandle && SHOPIFY_STORE_URL ? (
+                                  {li.productHandle ? (
                                     <a
-                                      href={`https://${SHOPIFY_STORE_URL}/products/${li.productHandle}`}
+                                      href={`https://${STOREFRONT_URL}/products/${li.productHandle}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="font-medium text-zinc-200 hover:text-blue-300 hover:underline inline-flex items-center gap-1"
