@@ -53,6 +53,7 @@ let rtoWhatsappPropertyCreated = false;
 let rtoFollowUpPropertyCreated = false;
 let ofdWhatsappPropertyCreated = false;
 let additionalTrackingPropertyCreated = false;
+let remarkPropertyCreated = false;
 
 async function ensureAdditionalTrackingProperty(databaseId: string) {
   if (additionalTrackingPropertyCreated) return;
@@ -313,6 +314,7 @@ function parseOrder(page: Record<string, unknown>): Order {
     weightGrams,
     shippingChargePaid: getCheckbox(props["Shipping Charge Paid"]),
     cancellationReason: getText(props["Cancellation Reason"]),
+    remark: getText(props["Remark"]),
     whatsappSent: getCheckbox(props["WhatsApp Sent"]),
     codConfirmationStatus: (getSelect(props["COD Confirmed"]) || "") as CodConfirmationStatus,
     whatsappFollowUpCount: (props["WhatsApp Follow-Up Count"] as { number?: number | null } | undefined)?.number ?? 0,
@@ -974,6 +976,41 @@ export const notionProvider: DataProvider = {
     if (!res.ok) {
       const errorBody = await res.text();
       console.error(`Notion updateShippingChargePaid failed for ${orderId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateOrderRemark(orderId: string, remark: string): Promise<void> {
+    if (!remarkPropertyCreated) {
+      const databaseId = await getDatabaseId();
+      try {
+        await fetch(`${NOTION_API}/databases/${databaseId}`, {
+          method: "PATCH",
+          headers: headers(),
+          body: JSON.stringify({
+            properties: {
+              "Remark": { rich_text: {} },
+            },
+          }),
+        });
+      } catch {
+        // Property may already exist
+      }
+      remarkPropertyCreated = true;
+    }
+
+    const res = await fetch(`${NOTION_API}/pages/${orderId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Remark": { rich_text: [{ text: { content: remark } }] },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion updateOrderRemark failed for ${orderId}: ${res.status}`, errorBody);
       throw new Error(`Notion update failed: ${res.status}`);
     }
   },

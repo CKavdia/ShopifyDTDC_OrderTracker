@@ -38,6 +38,14 @@ export interface ExtraTracking {
   courier: string;
 }
 
+// One line of an order as Shopify reports it (fetched live via
+// /api/orders/[id]/line-items). variantTitle carries the size / colour.
+export interface OrderLineItem {
+  title: string;
+  quantity: number;
+  variantTitle: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -75,6 +83,7 @@ export interface Order {
   weightGrams: number;
   shippingChargePaid: boolean;
   cancellationReason: string;
+  remark: string; // free-text note about order status, written by the team
   whatsappSent: boolean;
   codConfirmationStatus: CodConfirmationStatus;
   whatsappFollowUpCount: number;
@@ -200,6 +209,8 @@ export interface DataProvider {
   ): Promise<void>;
   updateOrderWeight(orderId: string, weightGrams: number): Promise<void>;
   updateShippingChargePaid(orderId: string, paid: boolean): Promise<void>;
+  // Free-text remark about order status. Empty string clears it.
+  updateOrderRemark(orderId: string, remark: string): Promise<void>;
   updateRtoTracking(
     orderId: string,
     rtoTrackingNumber: string
