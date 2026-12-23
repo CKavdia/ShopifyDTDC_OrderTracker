@@ -96,6 +96,15 @@ async function getWholesaleDatabaseId(): Promise<string> {
           select: { options: [{ name: "DTDC", color: "blue" }] },
         },
         "Weight (g)": { number: {} },
+        "Shipping Mode": {
+          select: {
+            options: [
+              { name: "Air", color: "blue" },
+              { name: "Road", color: "brown" },
+            ],
+          },
+        },
+        "Shipping Charge Paid": { checkbox: {} },
         "Delivery Status": {
           select: {
             options: [
@@ -156,6 +165,15 @@ async function ensureWholesaleDbProperties(databaseId: string) {
           "WhatsApp Follow-Up Count": { number: {} },
           "WhatsApp Last Follow-Up": { rich_text: {} },
           "Weight (g)": { number: {} },
+          "Shipping Mode": {
+            select: {
+              options: [
+                { name: "Air", color: "blue" },
+                { name: "Road", color: "brown" },
+              ],
+            },
+          },
+          "Shipping Charge Paid": { checkbox: {} },
         },
       }),
     });
@@ -224,6 +242,8 @@ function parseWholesaleShipment(page: Record<string, unknown>): WholesaleShipmen
     trackingNumber: getText(props["Tracking Number"]),
     courierPartner: getSelect(props["Courier Partner"]),
     weightGrams: (props["Weight (g)"] as { number?: number | null } | undefined)?.number ?? 0,
+    shippingMode: (getSelect(props["Shipping Mode"]) || "") as "Air" | "Road" | "",
+    shippingChargePaid: (props["Shipping Charge Paid"] as { checkbox?: boolean } | undefined)?.checkbox || false,
     deliveryStatus: (getSelect(props["Delivery Status"]) || "Booked") as DeliveryStatus,
     originCity: getText(props["Origin City"]),
     expectedDeliveryDate: getDate(props["Expected Delivery"]),
@@ -1860,6 +1880,7 @@ export const notionProvider: DataProvider = {
     trackingNumber?: string;
     courierPartner?: string;
     weightGrams: number;
+    shippingMode?: "Air" | "Road";
   }): Promise<WholesaleShipment> {
     const databaseId = await getWholesaleDatabaseId();
     await ensureWholesaleDbProperties(databaseId);
@@ -1885,6 +1906,7 @@ export const notionProvider: DataProvider = {
       "Courier Partner": {
         select: { name: input.courierPartner || "DTDC" },
       },
+      "Shipping Mode": { select: { name: input.shippingMode || "Air" } },
       "Delivery Status": { select: { name: "Booked" } },
       "Created At": { date: { start: now } },
       "Last Updated": { date: { start: now } },
@@ -2001,6 +2023,40 @@ export const notionProvider: DataProvider = {
     if (!res.ok) {
       const errorBody = await res.text();
       console.error(`Failed to update wholesale tracking number: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateWholesaleShippingMode(shipmentId: string, mode: "Air" | "Road"): Promise<void> {
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Shipping Mode": { select: { name: mode } },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion updateWholesaleShippingMode failed for ${shipmentId}: ${res.status}`, errorBody);
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateWholesaleShippingChargePaid(shipmentId: string, paid: boolean): Promise<void> {
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Shipping Charge Paid": { checkbox: paid },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(`Notion updateWholesaleShippingChargePaid failed for ${shipmentId}: ${res.status}`, errorBody);
       throw new Error(`Notion update failed: ${res.status}`);
     }
   },

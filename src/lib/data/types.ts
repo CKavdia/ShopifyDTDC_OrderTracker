@@ -347,6 +347,7 @@ export interface DataProvider {
     trackingNumber?: string;
     courierPartner?: string;
     weightGrams: number;
+    shippingMode?: "Air" | "Road";
   }): Promise<WholesaleShipment>;
   updateWholesaleTracking(
     shipmentId: string,
@@ -370,6 +371,8 @@ export interface DataProvider {
     courierPartner?: string
   ): Promise<void>;
   updateWholesaleWeight(shipmentId: string, weightGrams: number): Promise<void>;
+  updateWholesaleShippingMode(shipmentId: string, mode: "Air" | "Road"): Promise<void>;
+  updateWholesaleShippingChargePaid(shipmentId: string, paid: boolean): Promise<void>;
   addWholesaleRemark(shipmentId: string, remark: string): Promise<void>;
   markWholesaleWhatsAppSent(shipmentId: string): Promise<void>;
   recordWholesaleWhatsAppFollowUp(shipmentId: string): Promise<void>;
@@ -387,6 +390,10 @@ export interface WholesaleShipment {
   trackingNumber: string;
   courierPartner: string;
   weightGrams: number;
+  // Wholesale is always Prepaid (never COD), so there is no payment-method
+  // field — only how it ships and whether the buyer paid the freight.
+  shippingMode: "Air" | "Road" | "";
+  shippingChargePaid: boolean;
   deliveryStatus: DeliveryStatus;
   originCity: string;
   expectedDeliveryDate: string;

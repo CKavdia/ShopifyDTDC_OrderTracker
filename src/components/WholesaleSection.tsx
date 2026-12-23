@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "./StatusBadge";
 import { TrackingLink } from "./TrackingLink";
 import { TrackingTimeline } from "./TrackingTimeline";
@@ -31,6 +32,9 @@ import {
   StickyNote,
   Weight,
   Check,
+  Truck,
+  Plane,
+  IndianRupee,
 } from "lucide-react";
 import {
   Dialog,
@@ -196,6 +200,8 @@ export function WholesaleSection() {
               <TableHead className="text-zinc-400">Destination</TableHead>
               <TableHead className="text-zinc-400">AWB</TableHead>
               <TableHead className="text-zinc-400">Weight</TableHead>
+              <TableHead className="text-zinc-400">Mode</TableHead>
+              <TableHead className="text-zinc-400">Freight Paid</TableHead>
               <TableHead className="text-zinc-400">Status</TableHead>
               <TableHead className="text-zinc-400">Actions</TableHead>
             </TableRow>
@@ -203,13 +209,13 @@ export function WholesaleSection() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-10 text-zinc-500">
+                <TableCell colSpan={9} className="text-center py-10 text-zinc-500">
                   <Loader2 className="h-5 w-5 animate-spin mx-auto" />
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-10 text-zinc-500">
+                <TableCell colSpan={9} className="text-center py-10 text-zinc-500">
                   No wholesale shipments yet. Click "Add Shipment" to create one.
                 </TableCell>
               </TableRow>
@@ -250,6 +256,27 @@ export function WholesaleSection() {
                     </TableCell>
                     <TableCell>
                       <WholesaleWeightInput shipment={s} onSaved={load} />
+                    </TableCell>
+                    <TableCell>
+                      <WholesaleModeToggle shipment={s} onSaved={load} />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <Switch
+                          checked={s.shippingChargePaid}
+                          onCheckedChange={async (checked) => {
+                            await fetch(`/api/wholesale/${s.id}/shipping-paid`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ paid: checked }),
+                            });
+                            load();
+                          }}
+                        />
+                        {s.shippingChargePaid && (
+                          <IndianRupee className="h-3.5 w-3.5 text-emerald-400" />
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={s.deliveryStatus} />
@@ -300,7 +327,7 @@ export function WholesaleSection() {
                   </TableRow>
                   {expandedId === s.id && (
                     <TableRow className="border-zinc-800">
-                      <TableCell colSpan={7} className="bg-zinc-900/40">
+                      <TableCell colSpan={9} className="bg-zinc-900/40">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-2 text-sm">
                             <div className="text-zinc-400 font-medium mb-1">Shipment Details</div>
@@ -424,6 +451,68 @@ function WholesaleWeightInput({
   );
 }
 
+// Air/Road toggle; wholesale defaults to Road (heavy parcels).
+function WholesaleModeToggle({
+  shipment,
+  onSaved,
+}: {
+  shipment: WholesaleShipment;
+  onSaved: () => void;
+}) {
+  const mode = shipment.shippingMode || "Road";
+  return (
+    <button
+      onClick={async () => {
+        await fetch(`/api/wholesale/${shipment.id}/shipping-mode`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: mode === "Air" ? "Road" : "Air" }),
+        });
+        onSaved();
+      }}
+      title="Toggle Air / Road"
+      className={`flex items-center gap-1 text-xs font-medium rounded px-1.5 py-1 border ${
+        mode === "Air"
+          ? "text-sky-300 bg-sky-500/10 border-sky-500/20"
+          : "text-amber-300 bg-amber-500/10 border-amber-500/20"
+      }`}
+    >
+      {mode === "Air" ? <Plane className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
+      {mode}
+    </button>
+  );
+}
+
+function WholesaleModeButtons({
+  value,
+  onChange,
+}: {
+  value: "Air" | "Road";
+  onChange: (m: "Air" | "Road") => void;
+}) {
+  return (
+    <div className="flex gap-1">
+      {(["Air", "Road"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          onClick={() => onChange(m)}
+          className={`flex items-center gap-1 text-xs font-medium rounded px-2 py-1 border transition-colors ${
+            value === m
+              ? m === "Air"
+                ? "text-sky-300 bg-sky-500/15 border-sky-500/40"
+                : "text-amber-300 bg-amber-500/15 border-amber-500/40"
+              : "text-zinc-500 bg-transparent border-zinc-700 hover:text-zinc-300"
+          }`}
+        >
+          {m === "Air" ? <Plane className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
+          {m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AddShipmentDialog({
   open,
   onOpenChange,
@@ -433,7 +522,16 @@ function AddShipmentDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
 }) {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    customerName: string;
+    customerPhone: string;
+    shippingAddress: string;
+    destinationCity: string;
+    destinationPincode: string;
+    trackingNumber: string;
+    weightKg: string;
+    shippingMode: "Air" | "Road";
+  }>({
     customerName: "",
     customerPhone: "",
     shippingAddress: "",
@@ -441,6 +539,7 @@ function AddShipmentDialog({
     destinationPincode: "",
     trackingNumber: "",
     weightKg: "",
+    shippingMode: "Road",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -472,6 +571,7 @@ function AddShipmentDialog({
           destinationPincode: "",
           trackingNumber: "",
           weightKg: "",
+          shippingMode: "Road",
         });
         onCreated();
       } else {
@@ -515,8 +615,15 @@ function AddShipmentDialog({
               onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
               className="bg-zinc-900 border-zinc-700" />
           </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-zinc-500">Shipping mode:</span>
+            <WholesaleModeButtons
+              value={form.shippingMode}
+              onChange={(m) => setForm({ ...form, shippingMode: m })}
+            />
+          </div>
           <p className="text-xs text-zinc-500">
-            Courier: {COURIERS[0]?.name || "DTDC"} (default). Edit later if needed.
+            Payment: Prepaid (wholesale is never COD). Courier: {COURIERS[0]?.name || "DTDC"} (default). Edit later if needed.
           </p>
           {error && <p className="text-xs text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
