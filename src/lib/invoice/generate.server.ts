@@ -38,9 +38,12 @@ export async function prepareInvoiceItem(
     orderNumber?: string;
     customerName?: string;
     hideCodFee?: boolean;
+    asIssued?: boolean;
   } = {}
 ): Promise<{ model: InvoiceModel; meta: InvoiceMeta; invoiceNo: string; reused: boolean }> {
-  const invoiceOrder = await getOrderForInvoice(shopifyOrderId);
+  const invoiceOrder = await getOrderForInvoice(shopifyOrderId, {
+    asIssued: opts.asIssued,
+  });
   // A per-order price override (set on the ledger row) forces the unit price
   // and GST rate for this order on every build — regeneration, export, GSTR-1
   // and bookkeeping notes all reproduce the same figures.

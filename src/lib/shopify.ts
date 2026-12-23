@@ -250,7 +250,8 @@ const INVOICE_ORDER_QUERY = `
 // CURRENT sets (post-edit), not the original ones. So the invoice always
 // reflects what the order looks like now, matching Shopify.
 export async function getOrderForInvoice(
-  shopifyOrderId: string
+  shopifyOrderId: string,
+  opts: { asIssued?: boolean } = {}
 ): Promise<InvoiceOrder> {
   const gid = `gid://shopify/Order/${shopifyOrderId}`;
   const data = await shopifyGraphQL<{
@@ -299,6 +300,28 @@ export async function getOrderForInvoice(
 
   if (!data.order) throw new Error(`Order not found: ${shopifyOrderId}`);
   const o = data.order;
+
+  // As-issued reconstruction (fully-refunded orders): rebuild the invoice
+  // exactly as it was minted at sale time — original quantities and totals,
+  // returns and refunds ignored — so a refund never blanks an issued invoice.
+  if (opts.asIssued) {
+    return {
+      ...o,
+      shippingTitle: o.shippingLine?.title ?? null,
+      hasClosedReturn: false,
+      discounts: (o.discountApplications?.edges ?? []).map(({ node }) => ({
+        name: node.code || node.title || "",
+        percentage:
+          node.value?.__typename === "PricingPercentageValue" &&
+          typeof node.value.percentage === "number"
+            ? node.value.percentage
+            : null,
+      })),
+      lineItems: o.lineItems.edges
+        .map((e) => e.node)
+        .map(({ variant, ...li }) => ({ ...li, imageUrl: variant?.image?.url ?? null })),
+    };
+  }
 
   const scale = (m: InvoiceMoney, factor: number): InvoiceMoney => ({
     shopMoney: { amount: (Number(m.shopMoney.amount) * factor).toString() },
@@ -582,15 +605,19 @@ export async function getUnfulfilledOrders(updatedAtMin?: string): Promise<Shopi
   });
 }
 
-// Paid orders created within [startISO, endISO], oldest-first. Used by the
-// date-range invoice export (which mints invoices for any not yet invoiced).
+// Orders created within [startISO, endISO] matching the given financial
+// status(es), oldest-first. Used by the date-range invoice export (which mints
+// invoices for any not yet invoiced) and the GSTR-1 / bk-notes builders. The
+// comma-separated Shopify filter lets callers widen the window — e.g. to keep
+// already-issued invoices visible after their order was refunded.
 export async function getPaidOrdersInRange(
   startISO: string,
-  endISO: string
+  endISO: string,
+  financialStatus: string = "paid"
 ): Promise<ShopifyOrder[]> {
   const orders = await fetchOrdersPaginated({
     status: "any",
-    financial_status: "paid",
+    financial_status: financialStatus,
     created_at_min: startISO,
     created_at_max: endISO,
   });

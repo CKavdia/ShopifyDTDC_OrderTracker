@@ -16,8 +16,10 @@ export const runtime = "nodejs";
 const TZ_OFFSET = "+05:30";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Download every invoice for paid orders created in [start, end] as one merged
-// PDF, minting invoice numbers for any order not yet invoiced. Wholesale
+// Download every invoice for orders created in [start, end] as one merged PDF,
+// minting invoice numbers for any paid order not yet invoiced. Refunded orders
+// join only when their invoice was already issued (keeps the number series
+// gap-free after refunds). Wholesale
 // invoices recorded in the range join the same PDF, spliced into series order
 // by invoice number (their PDFs come straight off the Notion row attachments).
 // Orders are processed oldest-first and sequentially (respects the numbering
@@ -44,7 +46,14 @@ export async function GET(request: NextRequest) {
     const startISO = `${start}T00:00:00${TZ_OFFSET}`;
     const endISO = `${end}T23:59:59${TZ_OFFSET}`;
 
-    const orders = await getPaidOrdersInRange(startISO, endISO);
+    const orders = await getPaidOrdersInRange(
+      startISO,
+      endISO,
+      // Refunded orders join the fetch so invoices issued before the refund
+      // stay in the series. Fully-refunded orders without a ledger row are
+      // skipped below — the export never mints an invoice for them.
+      "paid,partially_paid,partially_refunded,refunded"
+    );
 
     // Render already-issued invoices with their real ledger date, not "now".
     const issued = await data.listInvoices();
@@ -58,6 +67,9 @@ export async function GET(request: NextRequest) {
     for (const order of orders) {
       const shopifyOrderId = String(order.id);
       const storedDate = dateByOrderId.get(shopifyOrderId);
+      // A fully-refunded order only joins when its invoice was already issued;
+      // a refund after minting must not leave a gap in the number series.
+      if (order.financial_status === "refunded" && !storedDate) continue;
       // Reused -> keep its original invoice date; new -> date it at the sale date.
       const invoiceDate = storedDate
         ? new Date(storedDate)
@@ -65,6 +77,9 @@ export async function GET(request: NextRequest) {
       const { model, meta } = await prepareInvoiceItem(shopifyOrderId, {
         invoiceDate,
         hideCodFee,
+        // Fully-refunded order: render the invoice exactly as issued at sale
+        // time — live Shopify totals/quantities no longer carry them.
+        asIssued: order.financial_status === "refunded",
       });
       items.push({ model, meta });
     }
