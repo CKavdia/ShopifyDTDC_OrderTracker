@@ -284,10 +284,12 @@ const CREDIT_NOTE_EVENTS_QUERY = `
       refunds(first: 50) {
         id
         createdAt
+        totalRefundedSet { shopMoney { amount } }
         refundLineItems(first: 100) {
           edges {
             node {
               quantity
+              restockType
               lineItem { id }
             }
           }
@@ -323,9 +325,14 @@ export async function getCreditNoteEvents(
       refunds: Array<{
         id: string;
         createdAt: string;
+        totalRefundedSet?: { shopMoney: { amount: string } } | null;
         refundLineItems: {
           edges: Array<{
-            node: { quantity: number; lineItem: { id: string } | null };
+            node: {
+              quantity: number;
+              restockType: string;
+              lineItem: { id: string } | null;
+            };
           }>;
         } | null;
       }> | null;
@@ -354,10 +361,26 @@ export async function getCreditNoteEvents(
   }
 
   for (const r of data.order.refunds ?? []) {
+    // A ₹0 refund usually moves no money — it is Shopify's bookkeeping for
+    // order edits (CANCEL restock), e.g. a BOGO sale's free items recorded as
+    // a duplicate line pair that a zero refund zeroes out, or a pre-payment
+    // cancellation. But a ₹0 refund with restockType RETURN means goods
+    // actually came back and the store credit was recorded outside the
+    // refund — that still reverses the invoice. So skip only when no money
+    // moved AND nothing was restocked.
+    const refundedAmount = Number(r?.totalRefundedSet?.shopMoney?.amount || 0);
+    const lines = (r?.refundLineItems?.edges ?? []).filter(
+      (e) => e.node.lineItem?.id && e.node.quantity > 0
+    );
+    if (!(refundedAmount > 0)) {
+      const goodsBack = lines.some((e) =>
+        ["RETURN", "RESTOCK", "LEGACY_RESTOCK"].includes(e.node.restockType)
+      );
+      if (!goodsBack) continue;
+    }
     const lineQty: CreditNoteEventRaw["lineQty"] = [];
-    for (const e of r?.refundLineItems?.edges ?? []) {
-      const id = e.node.lineItem?.id;
-      if (id && e.node.quantity > 0) lineQty.push({ lineId: id, qty: e.node.quantity });
+    for (const e of lines) {
+      lineQty.push({ lineId: e.node.lineItem!.id, qty: e.node.quantity });
     }
     if (lineQty.length === 0) continue;
     events.push({
