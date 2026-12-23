@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useCallback, Fragment } from "react";
 import {
@@ -162,13 +162,13 @@ export function WholesaleSection() {
         <h2 className="text-lg font-semibold text-zinc-100 flex items-center gap-2">
           <Package className="h-5 w-5 text-zinc-400" />
           Wholesale Shipments
-          <span className="text-sm font-normal text-zinc-500">({filtered.length})</span>
+          <span className="text-sm font-normal text-zinc-400">({filtered.length})</span>
         </h2>
         <div className="flex-1" />
         <div className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
           <Input
-            placeholder="Search name, phone, AWB, city…"
+            placeholder="Search name, phone, AWB, cityâ€¦"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-8 w-64 h-9 bg-zinc-900 border-zinc-700 text-zinc-200"
@@ -184,17 +184,17 @@ export function WholesaleSection() {
           {refreshingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           Refresh All
         </Button>
-        <Button size="sm" onClick={() => setAddOpen(true)} className="bg-violet-600 hover:bg-violet-700 text-white">
+        <Button size="sm" onClick={() => setAddOpen(true)} className="bg-blue-600 hover:bg-blue-700 text-white">
           <Plus className="h-4 w-4" />
           Add Shipment
         </Button>
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-zinc-800 bg-zinc-950 overflow-x-auto">
+      <div className="rounded-lg border border-zinc-700/60 bg-zinc-900 overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-zinc-800 hover:bg-transparent">
+            <TableRow className="border-zinc-700/60 hover:bg-transparent">
               <TableHead className="w-8" />
               <TableHead className="text-zinc-400">Customer</TableHead>
               <TableHead className="text-zinc-400">Destination</TableHead>
@@ -209,39 +209,39 @@ export function WholesaleSection() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-zinc-500">
+                <TableCell colSpan={9} className="text-center py-10 text-zinc-400">
                   <Loader2 className="h-5 w-5 animate-spin mx-auto" />
                 </TableCell>
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-10 text-zinc-500">
+                <TableCell colSpan={9} className="text-center py-10 text-zinc-400">
                   No wholesale shipments yet. Click "Add Shipment" to create one.
                 </TableCell>
               </TableRow>
             ) : (
               filtered.map((s) => (
                 <Fragment key={s.id}>
-                  <TableRow className="border-zinc-800 hover:bg-zinc-900/50">
+                  <TableRow className="border-zinc-700/60 hover:bg-zinc-900/50">
                     <TableCell>
                       <button
                         onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
-                        className="text-zinc-500 hover:text-zinc-300"
+                        className="text-zinc-400 hover:text-zinc-300"
                       >
                         {expandedId === s.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                       </button>
                     </TableCell>
                     <TableCell>
                       <div className="font-medium text-zinc-200">{s.customerName}</div>
-                      <div className="text-xs text-zinc-500 flex items-center gap-1">
-                        <Phone className="h-3 w-3" />{s.customerPhone || "—"}
+                      <div className="text-xs text-zinc-400 flex items-center gap-1">
+                        <Phone className="h-3 w-3" />{s.customerPhone || "â€”"}
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm text-zinc-300 flex items-center gap-1">
-                        <MapPin className="h-3 w-3 text-zinc-500" />{s.destinationCity || "—"}
+                        <MapPin className="h-3 w-3 text-zinc-400" />{s.destinationCity || "â€”"}
                       </div>
-                      <div className="text-xs text-zinc-500">{s.destinationPincode}</div>
+                      <div className="text-xs text-zinc-400">{s.destinationPincode}</div>
                     </TableCell>
                     <TableCell>
                       {s.trackingNumber ? (
@@ -251,7 +251,7 @@ export function WholesaleSection() {
                           className="text-xs font-mono text-blue-400 hover:text-blue-300"
                         />
                       ) : (
-                        <span className="text-xs text-zinc-600">Not assigned</span>
+                        <span className="text-xs text-zinc-400">Not assigned</span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -326,27 +326,27 @@ export function WholesaleSection() {
                     </TableCell>
                   </TableRow>
                   {expandedId === s.id && (
-                    <TableRow className="border-zinc-800">
+                    <TableRow className="border-zinc-700/60">
                       <TableCell colSpan={9} className="bg-zinc-900/40">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div className="space-y-2 text-sm">
                             <div className="text-zinc-400 font-medium mb-1">Shipment Details</div>
-                            <div className="text-zinc-300"><span className="text-zinc-500">Address:</span> {s.shippingAddress || "—"}</div>
-                            <div className="text-zinc-300"><span className="text-zinc-500">Created:</span> {s.createdAt || "—"}</div>
-                            <div className="text-zinc-300"><span className="text-zinc-500">Expected:</span> {s.expectedDeliveryDate || "—"}</div>
-                            <div className="text-zinc-300"><span className="text-zinc-500">Delivered:</span> {s.deliveredDate || "—"}</div>
-                            <div className="text-zinc-300"><span className="text-zinc-500">Receiver:</span> {s.receiverName || "—"}</div>
+                            <div className="text-zinc-300"><span className="text-zinc-400">Address:</span> {s.shippingAddress || "â€”"}</div>
+                            <div className="text-zinc-300"><span className="text-zinc-400">Created:</span> {s.createdAt || "â€”"}</div>
+                            <div className="text-zinc-300"><span className="text-zinc-400">Expected:</span> {s.expectedDeliveryDate || "â€”"}</div>
+                            <div className="text-zinc-300"><span className="text-zinc-400">Delivered:</span> {s.deliveredDate || "â€”"}</div>
+                            <div className="text-zinc-300"><span className="text-zinc-400">Receiver:</span> {s.receiverName || "â€”"}</div>
                             {s.reasonDesc && (
-                              <div className="text-red-300"><span className="text-zinc-500">Issue:</span> {s.reasonDesc}</div>
+                              <div className="text-red-300"><span className="text-zinc-400">Issue:</span> {s.reasonDesc}</div>
                             )}
                             <div className="pt-1">
                               <div className="text-zinc-400 font-medium mb-1">Remarks</div>
                               {s.remarks.length === 0 ? (
-                                <div className="text-zinc-600 text-xs">No remarks</div>
+                                <div className="text-zinc-400 text-xs">No remarks</div>
                               ) : (
                                 s.remarks.map((r, i) => (
                                   <div key={i} className="text-xs text-zinc-400">
-                                    <span className="text-zinc-500">{r.date}:</span> {r.remark}
+                                    <span className="text-zinc-400">{r.date}:</span> {r.remark}
                                   </div>
                                 ))
                               )}
@@ -438,7 +438,7 @@ function WholesaleWeightInput({
         onChange={(e) => setValue(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => e.key === "Enter" && save()}
-        className="w-[92px] h-8 pl-7 pr-6 text-xs bg-zinc-900 border-zinc-600/60 text-zinc-200 placeholder:text-zinc-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-[92px] h-8 pl-7 pr-6 text-xs bg-zinc-900 border-zinc-600/60 text-zinc-200 placeholder:text-zinc-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         disabled={saving}
       />
       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-400 font-medium">
@@ -502,7 +502,7 @@ function WholesaleModeButtons({
               ? m === "Air"
                 ? "text-sky-300 bg-sky-500/15 border-sky-500/40"
                 : "text-amber-300 bg-amber-500/15 border-amber-500/40"
-              : "text-zinc-500 bg-transparent border-zinc-700 hover:text-zinc-300"
+              : "text-zinc-400 bg-transparent border-zinc-700 hover:text-zinc-300"
           }`}
         >
           {m === "Air" ? <Plane className="h-3 w-3" /> : <Truck className="h-3 w-3" />}
@@ -584,27 +584,27 @@ function AddShipmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-zinc-950 border-zinc-800 text-zinc-200 max-w-md">
+      <DialogContent className="bg-zinc-900 border-zinc-700/60 text-zinc-200 max-w-md">
         <DialogHeader>
           <DialogTitle className="text-zinc-100">Add Wholesale Shipment</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <Input placeholder="Customer name *" value={form.customerName}
             onChange={(e) => setForm({ ...form, customerName: e.target.value })}
-            className="bg-zinc-900 border-zinc-700" />
+            className="bg-zinc-800/60 border-zinc-600/60" />
           <Input placeholder="Phone number" value={form.customerPhone}
             onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
-            className="bg-zinc-900 border-zinc-700" />
+            className="bg-zinc-800/60 border-zinc-600/60" />
           <Input placeholder="Shipping address" value={form.shippingAddress}
             onChange={(e) => setForm({ ...form, shippingAddress: e.target.value })}
-            className="bg-zinc-900 border-zinc-700" />
+            className="bg-zinc-800/60 border-zinc-600/60" />
           <div className="grid grid-cols-2 gap-3">
             <Input placeholder="City" value={form.destinationCity}
               onChange={(e) => setForm({ ...form, destinationCity: e.target.value })}
-              className="bg-zinc-900 border-zinc-700" />
+              className="bg-zinc-800/60 border-zinc-600/60" />
             <Input placeholder="Pincode" value={form.destinationPincode}
               onChange={(e) => setForm({ ...form, destinationPincode: e.target.value })}
-              className="bg-zinc-900 border-zinc-700" />
+              className="bg-zinc-800/60 border-zinc-600/60" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input placeholder="AWB number" value={form.trackingNumber}
@@ -613,16 +613,16 @@ function AddShipmentDialog({
             <Input type="number" step="0.1" min={0} placeholder="Weight (kg) *"
               value={form.weightKg}
               onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
-              className="bg-zinc-900 border-zinc-700" />
+              className="bg-zinc-800/60 border-zinc-600/60" />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-zinc-500">Shipping mode:</span>
+            <span className="text-xs text-zinc-400">Shipping mode:</span>
             <WholesaleModeButtons
               value={form.shippingMode}
               onChange={(m) => setForm({ ...form, shippingMode: m })}
             />
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-zinc-400">
             Payment: Prepaid (wholesale is never COD). Courier: {COURIERS[0]?.name || "DTDC"} (default). Edit later if needed.
           </p>
           {error && <p className="text-xs text-red-400">{error}</p>}
@@ -630,7 +630,7 @@ function AddShipmentDialog({
             <Button variant="outline" onClick={() => onOpenChange(false)} className="border-zinc-700 text-zinc-300">
               Cancel
             </Button>
-            <Button onClick={submit} disabled={saving} className="bg-violet-600 hover:bg-violet-700 text-white">
+            <Button onClick={submit} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Add Shipment
             </Button>
@@ -671,9 +671,9 @@ function EditTrackingDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="bg-zinc-950 border-zinc-800 text-zinc-200 max-w-sm">
+      <DialogContent className="bg-zinc-900 border-zinc-700/60 text-zinc-200 max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-zinc-100">Edit Tracking — {shipment.customerName}</DialogTitle>
+          <DialogTitle className="text-zinc-100">Edit Tracking â€” {shipment.customerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <Input
@@ -685,7 +685,7 @@ function EditTrackingDialog({
           <Input value={courier} disabled className="bg-zinc-900 border-zinc-700 text-zinc-400" />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-300">Cancel</Button>
-            <Button onClick={submit} disabled={saving} className="bg-violet-600 hover:bg-violet-700 text-white">
+            <Button onClick={submit} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Save
             </Button>
@@ -726,16 +726,16 @@ function RemarkDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="bg-zinc-950 border-zinc-800 text-zinc-200 max-w-sm">
+      <DialogContent className="bg-zinc-900 border-zinc-700/60 text-zinc-200 max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-zinc-100">Add Remark — {shipment.customerName}</DialogTitle>
+          <DialogTitle className="text-zinc-100">Add Remark â€” {shipment.customerName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           {shipment.remarks.length > 0 && (
             <div className="space-y-1 max-h-32 overflow-y-auto">
               {shipment.remarks.map((r, i) => (
                 <div key={i} className="text-xs text-zinc-400">
-                  <span className="text-zinc-500">{r.date}:</span> {r.remark}
+                  <span className="text-zinc-400">{r.date}:</span> {r.remark}
                 </div>
               ))}
             </div>
@@ -745,12 +745,12 @@ function RemarkDialog({
             value={remark}
             onChange={(e) => setRemark(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}
-            className="bg-zinc-900 border-zinc-700"
+            className="bg-zinc-800/60 border-zinc-600/60"
             autoFocus
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-300">Cancel</Button>
-            <Button onClick={submit} disabled={saving || !remark.trim()} className="bg-violet-600 hover:bg-violet-700 text-white">
+            <Button onClick={submit} disabled={saving || !remark.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Add
             </Button>
