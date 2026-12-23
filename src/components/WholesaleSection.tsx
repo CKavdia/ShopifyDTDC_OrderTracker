@@ -12,6 +12,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StatusBadge } from "./StatusBadge";
 import { TrackingLink } from "./TrackingLink";
 import { TrackingTimeline } from "./TrackingTimeline";
@@ -530,6 +537,7 @@ function AddShipmentDialog({
     destinationPincode: string;
     trackingNumber: string;
     weightKg: string;
+    courierPartner: string;
     shippingMode: "Air" | "Road";
   }>({
     customerName: "",
@@ -539,6 +547,7 @@ function AddShipmentDialog({
     destinationPincode: "",
     trackingNumber: "",
     weightKg: "",
+    courierPartner: "DTDC",
     shippingMode: "Road",
   });
   const [saving, setSaving] = useState(false);
@@ -571,6 +580,7 @@ function AddShipmentDialog({
           destinationPincode: "",
           trackingNumber: "",
           weightKg: "",
+          courierPartner: "DTDC",
           shippingMode: "Road",
         });
         onCreated();
@@ -609,11 +619,24 @@ function AddShipmentDialog({
           <div className="grid grid-cols-2 gap-3">
             <Input placeholder="AWB number" value={form.trackingNumber}
               onChange={(e) => setForm({ ...form, trackingNumber: e.target.value })}
-              className="bg-zinc-900 border-zinc-700 font-mono" />
+              className="bg-zinc-800/60 border-zinc-600/60 font-mono" />
             <Input type="number" step="0.1" min={0} placeholder="Weight (kg) *"
               value={form.weightKg}
               onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
               className="bg-zinc-800/60 border-zinc-600/60" />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-zinc-400">Courier:</span>
+            <Select value={form.courierPartner} onValueChange={(v) => v && setForm({ ...form, courierPartner: v })}>
+              <SelectTrigger className="w-40 h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-300">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
+                {COURIERS.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-zinc-400">Shipping mode:</span>
@@ -623,7 +646,7 @@ function AddShipmentDialog({
             />
           </div>
           <p className="text-xs text-zinc-400">
-            Payment: Prepaid (wholesale is never COD). Courier: {COURIERS[0]?.name || "DTDC"} (default). Edit later if needed.
+            Payment: Prepaid (wholesale is never COD).
           </p>
           {error && <p className="text-xs text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-1">
@@ -680,9 +703,21 @@ function EditTrackingDialog({
             placeholder="AWB number"
             value={trackingNumber}
             onChange={(e) => setTrackingNumber(e.target.value)}
-            className="bg-zinc-900 border-zinc-700 font-mono"
+            className="bg-zinc-800/60 border-zinc-600/60 font-mono"
           />
-          <Input value={courier} disabled className="bg-zinc-900 border-zinc-700 text-zinc-400" />
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-zinc-400">Courier:</span>
+            <Select value={courier} onValueChange={(v) => v && setCourier(v)}>
+              <SelectTrigger className="w-40 h-8 bg-zinc-800/60 border-zinc-600/60 text-zinc-300">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
+                {COURIERS.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose} className="border-zinc-700 text-zinc-300">Cancel</Button>
             <Button onClick={submit} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white">
