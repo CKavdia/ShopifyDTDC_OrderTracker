@@ -15,6 +15,7 @@ import {
   InvoiceLineSnapshot,
   WholesaleInvoiceInput,
   RenumberChange,
+  StockLedger,
 } from "./types";
 import { parseInvoicePdf, parsedItemsToSnapshot } from "../invoice/parse";
 import { compressPdfForUpload } from "../invoice/compress.server";
@@ -54,6 +55,25 @@ let rtoFollowUpPropertyCreated = false;
 let ofdWhatsappPropertyCreated = false;
 let additionalTrackingPropertyCreated = false;
 let remarkPropertyCreated = false;
+let stockConsumedPropertyCreated = false;
+
+async function ensureStockConsumedProperty(databaseId: string) {
+  if (stockConsumedPropertyCreated) return;
+  try {
+    await fetch(`${NOTION_API}/databases/${databaseId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Stock Consumed": { rich_text: {} },
+        },
+      }),
+    });
+  } catch {
+    // Property may already exist
+  }
+  stockConsumedPropertyCreated = true;
+}
 
 async function ensureAdditionalTrackingProperty(databaseId: string) {
   if (additionalTrackingPropertyCreated) return;
@@ -268,6 +288,30 @@ function parseOrder(page: Record<string, unknown>): Order {
     }
   }
 
+  let stockConsumed: StockLedger | undefined;
+  const stockStr = getText(props["Stock Consumed"]);
+  if (stockStr) {
+    try {
+      const parsed = JSON.parse(stockStr);
+      if (parsed && Array.isArray(parsed.entries)) {
+        stockConsumed = {
+          bookedAt: parsed.bookedAt || "",
+          restoredAt: parsed.restoredAt,
+          entries: parsed.entries.filter(
+            (e: { handle?: unknown; type?: unknown; size?: unknown; from?: unknown; to?: unknown }) =>
+              typeof e.handle === "string" &&
+              (e.type === "top" || e.type === "bottom") &&
+              typeof e.size === "string" &&
+              typeof e.from === "number" &&
+              typeof e.to === "number"
+          ),
+        };
+      }
+    } catch {
+      stockConsumed = undefined;
+    }
+  }
+
   const paymentMethod = getSelect(props["Payment Method"]);
   const codStatus = getSelect(props["COD Collection Status"]);
   const shippingModeRaw = getSelect(props["Shipping Mode"]);
@@ -339,6 +383,7 @@ function parseOrder(page: Record<string, unknown>): Order {
     rtoFollowUpCount: (props["RTO Follow-Up Count"] as { number?: number | null } | undefined)?.number ?? 0,
     rtoLastFollowUpDate: getText(props["RTO Last Follow-Up"]),
     ofdWhatsappSent: getCheckbox(props["OFD WhatsApp Sent"]),
+    stockConsumed,
   };
 }
 
@@ -877,6 +922,21 @@ export const notionProvider: DataProvider = {
       body: JSON.stringify({
         properties: {
           "Delivery Status": { select: { name: status } },
+        },
+      }),
+    });
+  },
+
+  async updateStockLedger(orderId: string, ledger: StockLedger | null): Promise<void> {
+    await ensureStockConsumedProperty(await getDatabaseId());
+    await fetch(`${NOTION_API}/pages/${orderId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Stock Consumed": ledger
+            ? { rich_text: toRichTextBlocks(JSON.stringify(ledger)) }
+            : { rich_text: [] },
         },
       }),
     });

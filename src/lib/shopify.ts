@@ -1170,6 +1170,135 @@ export async function adjustInventory(
   return { adjusted: true };
 }
 
+// --- Ready stock metafields ------------------------------------------------
+// Per-size "ready" stock lives on the product itself as JSON metafields in the
+// `custom` namespace (written by the AddProductTool): ready_top_sizes /
+// ready_bottom_sizes map e.g. {"S": 4, "M": 2}. The tracker shows these in the
+// stock popup and writes back whatever the user sets — absolute values, never
+// auto-incremented.
+
+export interface ReadyStock {
+  top: Record<string, number>;
+  bottom: Record<string, number>;
+}
+
+const READY_KEYS = {
+  top: "ready_top_sizes",
+  bottom: "ready_bottom_sizes",
+} as const;
+
+interface ProductMetafield {
+  id: number;
+  namespace: string;
+  key: string;
+  type: string;
+  value: string;
+}
+
+async function getProductBaseId(handle: string): Promise<number | null> {
+  try {
+    const data = (await shopifyFetch(
+      `/products.json?handle=${encodeURIComponent(handle)}&fields=id,title`
+    )) as { products: Array<{ id: number; title: string }> };
+    if (!data.products.length) return null;
+    return data.products[0].id;
+  } catch {
+    return null;
+  }
+}
+
+function parseReadyMap(raw: string | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const map: Record<string, number> = {};
+    for (const [size, qty] of Object.entries(parsed)) {
+      const n = typeof qty === "number" ? qty : parseInt(String(qty), 10);
+      if (Number.isFinite(n)) map[size] = n;
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+// Returns null when the handle matches no product. `hasReady` says whether the
+// product carries the ready-size metafields at all (an empty map with hasReady
+// is a real "all sizes at 0", not "this product doesn't track ready stock").
+export async function getProductReadyStock(
+  handle: string
+): Promise<{
+  productId: number;
+  title: string;
+  stock: ReadyStock;
+  hasReady: boolean;
+} | null> {
+  const productId = await getProductBaseId(handle);
+  if (!productId) return null;
+
+  try {
+    const data = (await shopifyFetch(
+      `/products/${productId}/metafields.json`
+    )) as { metafields: ProductMetafield[] };
+    const stock: ReadyStock = { top: {}, bottom: {} };
+    let hasReady = false;
+    for (const mf of data.metafields || []) {
+      if (mf.namespace !== "custom") continue;
+      if (mf.key === READY_KEYS.top) {
+        stock.top = parseReadyMap(mf.value);
+        hasReady = true;
+      } else if (mf.key === READY_KEYS.bottom) {
+        stock.bottom = parseReadyMap(mf.value);
+        hasReady = true;
+      }
+    }
+    return { productId, title: "", stock, hasReady };
+  } catch {
+    // Product exists but metafields unreadable — treat as empty, still writable
+    return { productId, title: "", stock: { top: {}, bottom: {} }, hasReady: false };
+  }
+}
+
+// Writes both maps in full as absolute values. Existing metafields are updated
+// in place (PUT); missing ones are created (POST).
+export async function setProductReadyStock(
+  productId: number,
+  stock: ReadyStock
+): Promise<void> {
+  const data = (await shopifyFetch(
+    `/products/${productId}/metafields.json`
+  )) as { metafields: ProductMetafield[] };
+  const existing = new Map(
+    (data.metafields || [])
+      .filter((mf) => mf.namespace === "custom")
+      .map((mf) => [mf.key as keyof typeof READY_KEYS, mf.id])
+  );
+
+  for (const type of ["top", "bottom"] as const) {
+    const payload = { value: JSON.stringify(stock[type]) };
+    const id = existing.get(type);
+    if (id) {
+      await shopifyFetch(`/metafields/${id}.json`, {
+        method: "PUT",
+        body: { metafield: payload },
+      });
+    } else {
+      await shopifyFetch(`/products/${productId}/metafields.json`, {
+        method: "POST",
+        body: {
+          metafield: {
+            namespace: "custom",
+            key: READY_KEYS[type],
+            type: "json",
+            ...payload,
+          },
+        },
+      });
+    }
+  }
+}
+
 // Order value that reflects order EDITS but ignores RETURNS/REFUNDS.
 // current_total_price reflects both edits and refunds; adding back the money actually
 // refunded (refund transactions, kind="refund") cancels the refund portion, leaving the

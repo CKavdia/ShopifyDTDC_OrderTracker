@@ -56,6 +56,25 @@ export interface OrderRemarkEntry {
   remark: string;
 }
 
+// One size whose ready-stock count the user changed when booking (or restoring
+// after RTO). `from`/`to` are the absolute metafield values before/after.
+export interface StockLedgerEntry {
+  handle: string;
+  type: "top" | "bottom";
+  size: string;
+  from: number;
+  to: number;
+}
+
+// Stock changes tied to one order, stored in Notion as a JSON array in the
+// "Stock Consumed" rich_text property. Entries are the booking-time changes;
+// `restoredAt` is set once the user confirmed the RTO-restore popup.
+export interface StockLedger {
+  bookedAt: string; // YYYY-MM-DD
+  entries: StockLedgerEntry[];
+  restoredAt?: string;
+}
+
 export interface Order {
   id: string; // Notion page ID
   shopifyOrderId: string;
@@ -105,6 +124,7 @@ export interface Order {
   rtoFollowUpCount: number;
   rtoLastFollowUpDate: string;
   ofdWhatsappSent: boolean;
+  stockConsumed?: StockLedger;
 }
 
 export interface Product {
@@ -253,6 +273,9 @@ export interface DataProvider {
   recordRtoFollowUp(orderId: string): Promise<void>;
   markOfdWhatsAppSent(orderId: string): Promise<void>;
   getOrderById(orderId: string): Promise<Order | null>;
+  // Record (or clear) the order's ready-stock change ledger in the "Stock
+  // Consumed" rich_text property.
+  updateStockLedger(orderId: string, ledger: StockLedger | null): Promise<void>;
   // Influencer shipments
   getInfluencerShipments(): Promise<InfluencerShipment[]>;
   createInfluencerShipment(shipment: {

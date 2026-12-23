@@ -76,6 +76,7 @@ import { ShippingRatesPanel } from "@/components/ShippingSettingsDialog";
 import { WeightInput } from "@/components/WeightInput";
 import { TrackingLink } from "@/components/TrackingLink";
 import { ManageTrackingDialog } from "@/components/ManageTrackingDialog";
+import { StockDialog, type StockUpdatesResult } from "@/components/StockDialog";
 import { getShippingConfig, calculateShippingCharge } from "@/lib/shipping";
 import { COURIERS, trackingUrlFor } from "@/lib/couriers";
 import type { Order, DeliveryStatus, TrackingEvent, ShippingRateTable, OrderLineItem } from "@/lib/data/types";
@@ -914,6 +915,14 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState<Set<string>>(new Set());
   const [cancelDialogOrder, setCancelDialogOrder] = useState<string | null>(null);
+  // Ready-stock popup, opened by booking (book) and RTO Received (restore).
+  // beforeStock runs the booking/status change first; the stock write follows.
+  const [stockDialog, setStockDialog] = useState<{
+    orderId: string;
+    mode: "book" | "restore";
+    beforeStock?: () => Promise<{ ok: boolean; error?: string }>;
+    onDone?: (result: StockUpdatesResult | null) => void;
+  } | null>(null);
   const [manageTrackingOrder, setManageTrackingOrder] = useState<Order | null>(null);
   const [trackingMenuFor, setTrackingMenuFor] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -1146,18 +1155,35 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
     }
   };
 
-  const handleMarkRtoReceived = async (orderId: string) => {
-    setActionLoading(`rto-received-${orderId}`);
-    try {
-      await fetch(`/api/orders/${orderId}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ deliveryStatus: "RTO Received" }),
-      });
-      onOrderUpdated?.();
-    } finally {
-      setActionLoading(null);
-    }
+  const handleMarkRtoReceived = (orderId: string) => {
+    setStockDialog({
+      orderId,
+      mode: "restore",
+      beforeStock: async () => {
+        setActionLoading(`rto-received-${orderId}`);
+        try {
+          const res = await fetch(`/api/orders/${orderId}/status`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ deliveryStatus: "RTO Received" }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || json?.success === false) {
+            return {
+              ok: false,
+              error: `Status update failed: ${json?.error || res.statusText}`,
+            };
+          }
+          return { ok: true };
+        } finally {
+          setActionLoading(null);
+        }
+      },
+      onDone: (result) => {
+        if (result?.warnings.length) alert(result.warnings.join("\n"));
+        onOrderUpdated?.();
+      },
+    });
   };
 
   const handleInitiateReturn = async (orderId: string) => {
@@ -1204,7 +1230,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
     }
   };
 
-  const handleAssignTracking = async (order: Order) => {
+  const handleAssignTracking = (order: Order) => {
     const orderId = order.id;
     const rawTracking = trackingInputs[orderId];
     if (!rawTracking?.trim()) return;
@@ -1215,40 +1241,58 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
     // later window.open (after the await, user-gesture context is lost).
     const waTab = order.customerPhone ? window.open("about:blank") : null;
 
-    setActionLoading(`assign-${orderId}`);
-    try {
-      const res = await fetch(`/api/orders/${orderId}/assign-tracking`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          trackingNumber: trackingNum,
-          courierPartner: courier,
-        }),
-      });
-      const result = await res.json();
-      if (!result.success) {
-        alert(`Failed: ${result.error}`);
-        waTab?.close();
-        return;
-      }
-      setTrackingInputs((prev) => ({ ...prev, [orderId]: "" }));
+    // Booking opens the ready-stock popup first; the actual assign-tracking
+    // call runs on its confirm (beforeStock), then the stock write.
+    setStockDialog({
+      orderId,
+      mode: "book",
+      beforeStock: async () => {
+        setActionLoading(`assign-${orderId}`);
+        try {
+          const res = await fetch(`/api/orders/${orderId}/assign-tracking`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              trackingNumber: trackingNum,
+              courierPartner: courier,
+            }),
+          });
+          const result = await res.json();
+          if (!result.success) {
+            waTab?.close();
+            return { ok: false, error: `Failed: ${result.error}` };
+          }
+          setTrackingInputs((prev) => ({ ...prev, [orderId]: "" }));
+          return { ok: true };
+        } catch (err) {
+          waTab?.close();
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : "Unknown error",
+          };
+        } finally {
+          setActionLoading(null);
+        }
+      },
+      onDone: (result) => {
+        if (result?.warnings.length) alert(result.warnings.join("\n"));
 
-      if (waTab && order.customerPhone) {
-        const phone = normalizeWhatsAppPhone(order.customerPhone);
-        const firstName = order.customerName.split(" ")[0];
+        if (waTab && order.customerPhone) {
+          const phone = normalizeWhatsAppPhone(order.customerPhone);
+          const firstName = order.customerName.split(" ")[0];
 
-        const E = {
-          pkg: String.fromCodePoint(0x1F4E6),
-          truck: String.fromCodePoint(0x1F69A),
-          link: String.fromCodePoint(0x1F517),
-          sparkles: String.fromCodePoint(0x2728),
-          heart: String.fromCodePoint(0x1F49C),
-        };
+          const E = {
+            pkg: String.fromCodePoint(0x1F4E6),
+            truck: String.fromCodePoint(0x1F69A),
+            link: String.fromCodePoint(0x1F517),
+            sparkles: String.fromCodePoint(0x2728),
+            heart: String.fromCodePoint(0x1F49C),
+          };
 
-        const zwspTracking = trackingNum.split("").join("\u200B");
-        const trackingLink = trackingUrlFor(courier, trackingNum) ?? "";
+          const zwspTracking = trackingNum.split("").join("\u200B");
+          const trackingLink = trackingUrlFor(courier, trackingNum) ?? "";
 
-        const message = `Hi ${firstName}! ${E.pkg}
+          const message = `Hi ${firstName}! ${E.pkg}
 
 Great news \u2014 your *UrbanNaari* order is on its way! ${E.truck}
 
@@ -1262,21 +1306,17 @@ We hope you love what you've picked ${String.fromCodePoint(0x1F457)} \u2014 can'
 Thank you for shopping with us! ${E.heart}
 -- Team UrbanNaari`;
 
-        const waUrl = new URL("https://web.whatsapp.com/send");
-        waUrl.searchParams.set("phone", phone);
-        waUrl.searchParams.set("text", message);
-        waTab.location.href = waUrl.toString();
-      } else {
-        waTab?.close();
-      }
+          const waUrl = new URL("https://web.whatsapp.com/send");
+          waUrl.searchParams.set("phone", phone);
+          waUrl.searchParams.set("text", message);
+          waTab.location.href = waUrl.toString();
+        } else {
+          waTab?.close();
+        }
 
-      onOrderUpdated?.();
-    } catch (err) {
-      waTab?.close();
-      throw err;
-    } finally {
-      setActionLoading(null);
-    }
+        onOrderUpdated?.();
+      },
+    });
   };
 
   const handleSendEmail = async (orderId: string) => {
@@ -2891,6 +2931,35 @@ Thank you! ${E.heart}
           })}
         </TableBody>
       </Table>
+
+      {/* Ready Stock Dialog — booking + RTO restore */}
+      {stockDialog && (
+        <StockDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setStockDialog(null);
+          }}
+          title={
+            stockDialog.mode === "restore"
+              ? "Restore Stock (RTO Received)"
+              : "Ready Stock"
+          }
+          description={
+            stockDialog.mode === "restore"
+              ? "Booking-time changes are shown above. Type the counts you want now — blank = unchanged, nothing is auto-added."
+              : "Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
+          }
+          orderId={stockDialog.orderId}
+          stockMode={stockDialog.mode}
+          confirmLabel={
+            stockDialog.mode === "restore"
+              ? "Save Stock & Mark RTO Received"
+              : "Save Stock & Book"
+          }
+          beforeStock={stockDialog.beforeStock}
+          onDone={(result) => stockDialog.onDone?.(result)}
+        />
+      )}
 
       {/* Cancel Order Dialog */}
       <Dialog

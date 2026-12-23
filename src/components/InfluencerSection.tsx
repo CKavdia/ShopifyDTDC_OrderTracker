@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { InfluencerShipment, Product, DeliveryStatus } from "@/lib/data/types";
+import { StockDialog, type StockUpdatesResult } from "@/components/StockDialog";
 import { COURIERS } from "@/lib/couriers";
 import { TrackingLink } from "./TrackingLink";
 import { TrackingTimeline } from "./TrackingTimeline";
@@ -166,6 +167,8 @@ export function InfluencerSection() {
   // Product management state
   const [products, setProducts] = useState<Record<string, Product[]>>({});
   const [showProductForm, setShowProductForm] = useState<string | null>(null);
+  // Handles passed to the ready-stock popup (opened by Add Product).
+  const [stockDialogHandles, setStockDialogHandles] = useState<string[] | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productForm, setProductForm] = useState<ProductFormState>(emptyForm);
   const [savingProducts, setSavingProducts] = useState<string | null>(null);
@@ -359,6 +362,11 @@ export function InfluencerSection() {
     setProductForm(emptyForm);
     setShowProductForm(null);
     autoSaveProducts(shipmentId, updated);
+
+    // Ready-stock popup: show the product's current per-size counts and let
+    // the user set them — nothing is deducted automatically.
+    const match = productForm.url.match(/\/products\/([a-z0-9-]+)/i);
+    if (match?.[1]) setStockDialogHandles([match[1]]);
   };
 
   const handleEditProduct = (shipmentId: string) => {
@@ -1363,6 +1371,21 @@ export function InfluencerSection() {
           </Table>
         </div>
       )}
+
+      <StockDialog
+        open={!!stockDialogHandles}
+        onOpenChange={(open) => {
+          if (!open) setStockDialogHandles(null);
+        }}
+        title="Ready Stock"
+        description="Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
+        handles={stockDialogHandles || undefined}
+        confirmLabel="Save Stock"
+        onDone={(result: StockUpdatesResult | null) => {
+          if (result?.warnings.length)
+            setMessage({ type: "error", text: result.warnings.join(", ") });
+        }}
+      />
     </div>
   );
 }
