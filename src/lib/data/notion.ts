@@ -15,6 +15,7 @@ import {
   InvoiceLineSnapshot,
   WholesaleInvoiceInput,
   RenumberChange,
+  CreditNoteLogInput,
 } from "./types";
 import { parseInvoicePdf, parsedItemsToSnapshot } from "../invoice/parse";
 import { compressPdfForUpload } from "../invoice/compress.server";
@@ -22,6 +23,7 @@ import { stampInvoiceNumber } from "../invoice/stamp.server";
 import {
   financialYear,
   formatInvoiceNo,
+  formatCreditNoteNo,
   parseSequence,
 } from "../invoice/numbering";
 import { GST_STATE_CODES, GST_STATE_NAMES } from "../invoice/config";
@@ -1664,6 +1666,15 @@ export const notionProvider: DataProvider = {
     return p;
   },
 
+  async getOrCreateCreditNote(
+    input: CreditNoteLogInput
+  ): Promise<{ invoiceNo: string; pageId: string; reused: boolean }> {
+    // Same lock as invoice minting: the CN renumber walk reads FY rows too.
+    const p = invoiceMutex.then(() => assignCreditNoteNumber(input));
+    invoiceMutex = p;
+    return p;
+  },
+
   getInvoiceStartNumber(fy: string) {
     return getInvoiceStartNumber(fy);
   },
@@ -2019,10 +2030,13 @@ export const notionProvider: DataProvider = {
         (props["Invoice Date"] as { date?: { start: string } | null })?.date?.start || "";
       const select =
         (props["Status"] as { select?: { name: string } | null })?.select?.name || "";
+      const typeName =
+        (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name || "";
       const type =
-        (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name ===
-        TYPE_WHOLESALE
+        typeName === TYPE_WHOLESALE
           ? "wholesale"
+          : typeName === TYPE_CREDIT_NOTE
+          ? "credit_note"
           : "retail";
       const filed =
         (props[FILED_PROP] as { checkbox?: boolean | null })?.checkbox === true;
@@ -2060,6 +2074,12 @@ export const notionProvider: DataProvider = {
         origPdfUrl,
         priceOverride: readPriceOverride(props),
         lineItems: readLineItems(props),
+        origInvoiceNo: text(ORIG_NO_PROP),
+        origInvoiceDate: (() => {
+          const d = (props[ORIG_DATE_PROP] as { date?: { start: string | null } })?.date?.start;
+          return d ? d.slice(0, 10) : "";
+        })(),
+        cnKey: text(CN_KEY_PROP),
       };
     });
     // Enforce the series order for same-date invoices (Notion's tie order is
@@ -2346,6 +2366,60 @@ async function patchLineItems(
 const TYPE_PROP = "Type";
 const TYPE_RETAIL = "Retail";
 const TYPE_WHOLESALE = "Wholesale";
+const TYPE_CREDIT_NOTE = "Credit Note";
+const CN_KEY_PROP = "CN Key";
+const ORIG_NO_PROP = "Original Invoice No";
+const ORIG_DATE_PROP = "Original Invoice Date";
+
+// Credit-note ledger props (added lazily — the DB predates the feature). The
+// Type select gains a "Credit Note" option; PATCHing the options list replaces
+// it wholesale, so every existing option is always re-sent.
+async function ensureCreditNoteProps(dbId: string): Promise<void> {
+  const res = await fetch(`${NOTION_API}/databases/${dbId}`, { headers: headers() });
+  if (res.ok) {
+    const db = (await res.json()) as {
+      properties?: Record<
+        string,
+        { select?: { options?: Array<{ name: string }> } }
+      >;
+    };
+    const props = db.properties;
+    const hasOption = !!props?.[TYPE_PROP]?.select?.options?.some(
+      (o) => o.name === TYPE_CREDIT_NOTE
+    );
+    if (
+      hasOption &&
+      props?.[CN_KEY_PROP] &&
+      props?.[ORIG_NO_PROP] &&
+      props?.[ORIG_DATE_PROP]
+    )
+      return;
+  }
+  const patchRes = await fetch(`${NOTION_API}/databases/${dbId}`, {
+    method: "PATCH",
+    headers: headers(),
+    body: JSON.stringify({
+      properties: {
+        [TYPE_PROP]: {
+          select: {
+            options: [
+              { name: TYPE_RETAIL, color: "blue" },
+              { name: TYPE_WHOLESALE, color: "purple" },
+              { name: TYPE_CREDIT_NOTE, color: "red" },
+            ],
+          },
+        },
+        [CN_KEY_PROP]: { rich_text: {} },
+        [ORIG_NO_PROP]: { rich_text: {} },
+        [ORIG_DATE_PROP]: { date: {} },
+      },
+    }),
+  });
+  if (!patchRes.ok) {
+    const err = await patchRes.text();
+    throw new Error(`Failed to add credit note props to invoices DB: ${err.slice(0, 200)}`);
+  }
+}
 const FILED_PROP = "Filed";
 const PDF_PROP = "Invoice PDF";
 const ORIG_PDF_PROP = "Original PDF";
@@ -2424,8 +2498,15 @@ async function renumberUnfiled(fy: string): Promise<{
     isWholesale: boolean;
     hasOrigPdf: boolean;
   }
-  const list: Row[] = rows.map((row) => {
+  const list: Row[] = rows
+    .map((row): Row | null => {
     const props = (row as { properties: Record<string, unknown> }).properties;
+    if (
+      (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name ===
+      TYPE_CREDIT_NOTE
+    ) {
+      return null; // credit notes run their own UN-CN series, renumbered separately
+    }
     const invoiceNo =
       (props["Invoice No"] as { title?: Array<{ plain_text: string }> })
         ?.title?.[0]?.plain_text || "";
@@ -2445,7 +2526,8 @@ async function renumberUnfiled(fy: string): Promise<{
       hasOrigPdf:
         ((props[ORIG_PDF_PROP] as { files?: unknown[] })?.files?.length ?? 0) > 0,
     };
-  });
+    })
+    .filter((r): r is Row => r !== null);
 
   list.sort((a, b) => (a.date === b.date ? a.seq - b.seq : a.date < b.date ? -1 : 1));
 
@@ -2536,6 +2618,188 @@ async function renumberUnfiled(fy: string): Promise<{
     prevAssigned = next;
   }
   return { changed, errors };
+}
+
+// Re-number every credit note in a financial year into date order (GST
+// requirement for the UN-CN series too). Filed anchors don't apply — credit
+// note rows are never marked Filed; the walk is pure property patches.
+async function renumberCreditNotes(fy: string): Promise<void> {
+  const dbId = await getInvoicesDatabaseId();
+  const rows = await queryDatabase(dbId, {
+    property: "FY",
+    rich_text: { equals: fy },
+  });
+  interface CnRow {
+    pageId: string;
+    invoiceNo: string;
+    seq: number;
+    date: string; // YYYY-MM-DD
+  }
+  const list: CnRow[] = [];
+  for (const row of rows) {
+    const props = (row as { properties: Record<string, unknown> }).properties;
+    if (
+      (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name !==
+      TYPE_CREDIT_NOTE
+    )
+      continue;
+    const invoiceNo =
+      (props["Invoice No"] as { title?: Array<{ plain_text: string }> })
+        ?.title?.[0]?.plain_text || "";
+    list.push({
+      pageId: (row as { id: string }).id,
+      invoiceNo,
+      seq: parseSequence(invoiceNo),
+      date:
+        ((props["Invoice Date"] as { date?: { start: string | null } })?.date
+          ?.start || "").slice(0, 10),
+    });
+  }
+  if (list.length === 0) return;
+  list.sort((a, b) => (a.date === b.date ? a.seq - b.seq : a.date < b.date ? -1 : 1));
+  let next = 1;
+  for (const r of list) {
+    const newNo = formatCreditNoteNo(fy, next++);
+    if (newNo === r.invoiceNo) continue;
+    const res = await fetch(`${NOTION_API}/pages/${r.pageId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Invoice No": { title: [{ text: { content: newNo } }] },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(
+        `Failed to renumber ${r.invoiceNo || "(new)"}: ${err.slice(0, 200)}`
+      );
+    }
+  }
+}
+
+// Mint (or reuse) a credit note number for one return/refund event. Reuse is
+// keyed on the CN Key (return/refund gid) under the order's rows, so a
+// re-export never double-issues. New notes join the FY's UN-CN series in date
+// order via renumberCreditNotes.
+async function assignCreditNoteNumber(
+  input: CreditNoteLogInput
+): Promise<{ invoiceNo: string; pageId: string; reused: boolean }> {
+  const dbId = await getInvoicesDatabaseId();
+  await ensureCreditNoteProps(dbId);
+
+  const existingRows = await queryDatabase(dbId, {
+    property: "Shopify Order ID",
+    rich_text: { equals: input.shopifyOrderId },
+  });
+  for (const row of existingRows) {
+    const props = (row as { properties: Record<string, unknown> }).properties;
+    if (
+      (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name !==
+      TYPE_CREDIT_NOTE
+    )
+      continue;
+    const cnKey =
+      (props[CN_KEY_PROP] as { rich_text?: Array<{ plain_text: string }> })
+        ?.rich_text?.map((b) => b.plain_text)
+        .join("") || "";
+    if (cnKey !== input.cnKey) continue;
+    const invoiceNo =
+      (props["Invoice No"] as { title?: Array<{ plain_text: string }> })
+        ?.title?.[0]?.plain_text || "";
+    if (invoiceNo) {
+      return { invoiceNo, pageId: (row as { id: string }).id, reused: true };
+    }
+  }
+
+  const fy = financialYear(new Date(input.invoiceDate));
+  const fyRows = await queryDatabase(dbId, {
+    property: "FY",
+    rich_text: { equals: fy },
+  });
+  let maxSeq = 0;
+  for (const row of fyRows) {
+    const props = (row as { properties: Record<string, unknown> }).properties;
+    if (
+      (props[TYPE_PROP] as { select?: { name: string } | null })?.select?.name !==
+      TYPE_CREDIT_NOTE
+    )
+      continue;
+    const no =
+      (props["Invoice No"] as { title?: Array<{ plain_text: string }> })
+        ?.title?.[0]?.plain_text || "";
+    maxSeq = Math.max(maxSeq, parseSequence(no));
+  }
+  const invoiceNo = formatCreditNoteNo(fy, maxSeq + 1);
+
+  const newProps: Record<string, unknown> = {
+    "Invoice No": { title: [{ text: { content: invoiceNo } }] },
+    "Shopify Order ID": {
+      rich_text: [{ text: { content: input.shopifyOrderId } }],
+    },
+    "Order Number": {
+      rich_text: [{ text: { content: input.orderNumber } }],
+    },
+    "Invoice Date": { date: { start: input.invoiceDate } },
+    Customer: { rich_text: [{ text: { content: input.customerName } }] },
+    "Place of Supply": {
+      rich_text: [{ text: { content: input.placeOfSupply } }],
+    },
+    "Taxable Value": { number: input.taxableValue },
+    CGST: { number: input.cgst },
+    SGST: { number: input.sgst },
+    IGST: { number: input.igst },
+    "Grand Total": { number: input.grandTotal },
+    FY: { rich_text: [{ text: { content: fy } }] },
+    Status: { select: { name: "Issued" } },
+    [TYPE_PROP]: { select: { name: TYPE_CREDIT_NOTE } },
+    [CN_KEY_PROP]: { rich_text: [{ text: { content: input.cnKey } }] },
+    [ORIG_NO_PROP]: { rich_text: [{ text: { content: input.origInvoiceNo } }] },
+    [ORIG_DATE_PROP]: { date: { start: input.origInvoiceDate } },
+  };
+
+  const createRes = await fetch(`${NOTION_API}/pages`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({
+      parent: { database_id: dbId },
+      properties: newProps,
+    }),
+  });
+  if (!createRes.ok) {
+    const err = await createRes.text();
+    throw new Error(`Failed to create credit note ledger row: ${err.slice(0, 200)}`);
+  }
+  const createdId = ((await createRes.json()) as { id: string }).id;
+
+  if (input.lineItems?.length) {
+    try {
+      await patchLineItems(createdId, input.lineItems);
+    } catch (e) {
+      console.error("Credit note snapshot write failed:", e);
+    }
+  }
+
+  // Keep the UN-CN series in date order; best-effort like the invoice walk.
+  let finalInvoiceNo = invoiceNo;
+  try {
+    await renumberCreditNotes(fy);
+    const rows = await queryDatabase(dbId, {
+      property: "FY",
+      rich_text: { equals: fy },
+    });
+    const mine = rows.find((r) => (r as { id: string }).id === createdId);
+    const titleProp = ((mine as { properties?: Record<string, unknown> })
+      ?.properties?.["Invoice No"] ?? {}) as {
+      title?: Array<{ plain_text: string }>;
+    };
+    finalInvoiceNo = titleProp.title?.[0]?.plain_text || invoiceNo;
+  } catch (e) {
+    console.error("Post-mint credit note renumber failed:", e);
+  }
+
+  return { invoiceNo: finalInvoiceNo, pageId: createdId, reused: false };
 }
 
 // Re-stamp a wholesale row's "Invoice PDF" after renumbering moved its number.

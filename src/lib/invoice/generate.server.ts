@@ -1,6 +1,11 @@
 // Server-only: turn a Shopify order id into a numbered invoice PDF.
 // Shared by the per-order route, the re-download route, and the range export.
-import { getOrderForInvoice } from "../shopify";
+import { getOrderForInvoice, getCreditNoteEvents } from "../shopify";
+import {
+  buildCreditNotes,
+  dedupeCreditNoteEvents,
+  type CreditNoteBuild,
+} from "./creditnote";
 import { data } from "../data";
 import {
   buildInvoiceModel,
@@ -12,7 +17,7 @@ import type { InvoiceLineSnapshot } from "../data/types";
 
 // Freeze the model's lines as the ledger snapshot — the issued invoice's
 // figures become the source of truth for GSTR-1 and exports.
-function snapshotFromModel(model: InvoiceModel): InvoiceLineSnapshot[] {
+export function snapshotFromModel(model: InvoiceModel): InvoiceLineSnapshot[] {
   const line = (l: InvoiceLine): InvoiceLineSnapshot => ({
     hsn: l.hsn,
     title: l.title,
@@ -75,6 +80,24 @@ export async function prepareInvoiceItem(
   });
 
   return { model, meta: { invoiceNo, invoiceDate }, invoiceNo, reused };
+}
+
+// Rebuild every credit-note-worthy event (closed returns + refunds) for one
+// order from its as-issued invoice model. No ledger writes — the caller
+// filters by date range and existing CN rows, then mints and renders.
+export async function buildOrderCreditNotes(
+  shopifyOrderId: string,
+  opts: { hideCodFee?: boolean } = {}
+): Promise<CreditNoteBuild[]> {
+  const invoiceOrder = await getOrderForInvoice(shopifyOrderId, {
+    asIssued: true,
+  });
+  const original = buildInvoiceModel(invoiceOrder, {
+    hideCodFee: opts.hideCodFee,
+  });
+  const raw = await getCreditNoteEvents(shopifyOrderId);
+  const events = dedupeCreditNoteEvents(raw);
+  return buildCreditNotes(original, events);
 }
 
 export async function generateInvoicePdf(

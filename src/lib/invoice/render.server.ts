@@ -26,6 +26,9 @@ import type { InvoiceAddress } from "../shopify";
 export interface InvoiceMeta {
   invoiceNo: string;
   invoiceDate: Date;
+  // Printed document title; defaults to "Tax Invoice". Credit notes pass
+  // "Tax Credit Note" (see lib/invoice/creditnote.ts).
+  docTitle?: string;
   // Set only by manually-typed invoices (see lib/invoice/manual.ts). Shopify
   // orders leave these undefined.
   buyerGstin?: string;
@@ -182,8 +185,12 @@ function metaGridHtml(model: InvoiceModel, meta: InvoiceMeta): string {
   const o = model.order;
   const paid = (o.displayFinancialStatus || "").toUpperCase() === "PAID";
   const ship = o.shippingAddress || o.billingAddress;
+  const noLabel =
+    meta.docTitle && meta.docTitle !== "Tax Invoice"
+      ? "Credit Note No."
+      : "Invoice No.";
   const rows: Array<[string, string, string, string]> = [
-    ["Invoice No.", meta.invoiceNo, "Dated", tallyDate(meta.invoiceDate)],
+    [noLabel, meta.invoiceNo, "Dated", tallyDate(meta.invoiceDate)],
     ["Delivery Note", "", "Mode/Terms of Payment", paid ? "Paid" : ""],
     ["Reference No. & Date.", meta.reference || "", "Other References", ""],
     // A Shopify invoice carries the store order as the buyer's order reference.
@@ -214,7 +221,9 @@ function frameHtml(model: InvoiceModel, meta: InvoiceMeta, withLogo: boolean): s
       ? buyerBlockHtml("Buyer (Bill to) & Consignee (Ship to)", ship, meta.buyerGstin)
       : buyerBlockHtml("Consignee (Ship to)", ship, meta.buyerGstin) +
         buyerBlockHtml("Buyer (Bill to)", bill, meta.buyerGstin));
-  return `<div class="head"><div class="doc-title">Tax Invoice</div><table class="frame"><tbody><tr><td class="col-parties">${parties}</td><td class="col-meta">${metaGridHtml(
+  return `<div class="head"><div class="doc-title">${esc(
+    meta.docTitle || "Tax Invoice"
+  )}</div><table class="frame"><tbody><tr><td class="col-parties">${parties}</td><td class="col-meta">${metaGridHtml(
     model,
     meta
   )}</td></tr></tbody></table></div>`;
@@ -637,10 +646,16 @@ function paginateSheet(m: SheetMeasure): number[] {
   return pages;
 }
 
+function noLabel(meta: InvoiceMeta): string {
+  return meta.docTitle && meta.docTitle !== "Tax Invoice"
+    ? "Credit Note No."
+    : "Invoice No.";
+}
+
 function continuationStripHtml(meta: InvoiceMeta): string {
-  const bits = [seller.companyName || seller.legalName, `Invoice No. ${meta.invoiceNo}`];
+  const bits = [seller.companyName || seller.legalName, `${noLabel(meta)} ${meta.invoiceNo}`];
   if (meta.invoiceDate) bits.push(`dated ${tallyDate(meta.invoiceDate)}`);
-  return `<div class="cont-strip"><span class="t">Tax Invoice</span><span class="m">${esc(
+  return `<div class="cont-strip"><span class="t">${esc(meta.docTitle || "Tax Invoice")}</span><span class="m">${esc(
     bits.filter(Boolean).join("   |   ")
   )}</span></div>`;
 }

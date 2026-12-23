@@ -138,6 +138,7 @@ export function InvoicesSection() {
   const [gstQuarter, setGstQuarter] = useState(DEFAULT_QUARTER);
   const [exportingGstr, setExportingGstr] = useState(false);
   const [exportingNotes, setExportingNotes] = useState(false);
+  const [exportingCn, setExportingCn] = useState(false);
 
   // Per-FY starting invoice number
   const [fy, setFy] = useState("");
@@ -439,8 +440,58 @@ export function InvoicesSection() {
     setTimeout(() => setExportingNotes(false), 8000);
   };
 
-  const exportGstr1 = () => {
-    const q = GST_QUARTERS[Number(gstQuarter)];
+  // Credit notes: mint + download every UN-CN whose return/refund closed in
+  // the range. Surfacing skipped orders matters here — a refund with no issued
+  // invoice cannot be credited.
+  const exportCreditNotes = async () => {
+    if (!rangeStart || !rangeEnd) {
+      alert("Pick both a start and end date.");
+      return;
+    }
+    if (rangeStart > rangeEnd) {
+      alert("Start date must be on or before end date.");
+      return;
+    }
+    const ok = window.confirm(
+      "This will generate credit note numbers (UN-CN series) for returns/refunds in this range that don't have one yet, and download them as a single PDF. Continue?"
+    );
+    if (!ok) return;
+    setExportingCn(true);
+    try {
+      const res = await fetch(
+        `/api/invoices/credit-notes/export?start=${rangeStart}&end=${rangeEnd}`
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Export failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const match = /filename="([^"]+)"/.exec(
+        res.headers.get("Content-Disposition") || ""
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        match?.[1] || `credit-notes-${rangeStart}-to-${rangeEnd}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      const skipped = res.headers.get("X-Skipped-Invoices");
+      if (skipped) {
+        alert(
+          `Some orders were skipped (no issued invoice to credit):\n${decodeURIComponent(
+            skipped
+          )}`
+        );
+      }
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Export failed");
+    } finally {
+      setExportingCn(false);
+    }
+  };
+
+  const exportGstr1 = () => {    const q = GST_QUARTERS[Number(gstQuarter)];
     if (!q) return;
     setExportingGstr(true);
     window.open(
@@ -775,6 +826,20 @@ export function InvoicesSection() {
               )}
               Return notes
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9 border-red-500/30 text-red-300 hover:bg-red-500/10 bg-transparent"
+              onClick={exportCreditNotes}
+              disabled={exportingCn}
+            >
+              {exportingCn ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Credit notes
+            </Button>
           </div>
           <p className="text-[11px] text-zinc-400">
             Includes every paid order in the range — generates invoice numbers for
@@ -784,6 +849,10 @@ export function InvoicesSection() {
               Return notes: one bookkeeping page per closed return in the range
               (cash collected, invoice total, store credit payable) — for the
               accountant. Read-only.
+              <br />
+              Credit notes: GST credit notes (UN-CN series) for returns/refunds
+              in the range — one per closed return or refund, referencing the
+              original invoice. Generates numbers for any not yet issued.
             </span>
           </p>
         </div>
@@ -1119,7 +1188,7 @@ export function InvoicesSection() {
                           : "rounded bg-zinc-500/15 px-1.5 py-0.5 text-[10px] text-zinc-400"
                       }
                     >
-                      {inv.type === "wholesale" ? "Wholesale" : "Retail"}
+                      {inv.type === "wholesale" ? "Wholesale" : inv.type === "credit_note" ? "Credit Note" : "Retail"}
                     </span>
                   </TableCell>
                   <TableCell className="text-zinc-300 text-sm">

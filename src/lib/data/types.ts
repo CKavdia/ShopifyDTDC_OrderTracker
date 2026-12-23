@@ -292,6 +292,9 @@ export interface DataProvider {
   getOrCreateInvoiceNumber(
     input: InvoiceLogInput
   ): Promise<{ invoiceNo: string; reused: boolean }>;
+  getOrCreateCreditNote(
+    input: CreditNoteLogInput
+  ): Promise<{ invoiceNo: string; pageId: string; reused: boolean }>;
   // List issued invoices (newest first) for the Invoices page.
   listInvoices(): Promise<InvoiceRecord[]>;
   // Re-sort the unfiled invoices of a financial year so numbers follow date
@@ -406,8 +409,13 @@ export interface InvoiceRecord {
   grandTotal: number;
   fy: string;
   status: string;
-  type: "retail" | "wholesale";
+  type: "retail" | "wholesale" | "credit_note";
   filed: boolean;
+  // Credit-note rows only: the invoice the note reverses, and the Shopify
+  // return/refund key that deduplicates re-mints.
+  origInvoiceNo?: string;
+  origInvoiceDate?: string;
+  cnKey?: string;
   hsn: string; // wholesale uploads only — whole-invoice HSN for GSTR-1
   quantity?: number; // wholesale uploads only — total goods qty for GSTR-1
   gstin: string; // wholesale uploads only — buyer GSTIN, printed on the re-issued PDF
@@ -415,6 +423,24 @@ export interface InvoiceRecord {
   origPdfUrl: string; // Notion attachment URL for the seller's original PDF, else ""
   priceOverride: InvoicePriceOverride | null;
   lineItems?: InvoiceLineSnapshot[]; // frozen at issue time; absent on rows from before the snapshot existed
+}
+
+// Ledger input for a credit note row (one per closed return / refund event).
+export interface CreditNoteLogInput {
+  shopifyOrderId: string;
+  orderNumber: string;
+  customerName: string;
+  invoiceDate: string; // ISO — the credit note's own date (return close / refund)
+  placeOfSupply: string;
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  grandTotal: number;
+  cnKey: string; // "return:<gid>" | "refund:<gid>" — dedupes re-mints
+  origInvoiceNo: string;
+  origInvoiceDate: string; // YYYY-MM-DD
+  lineItems?: InvoiceLineSnapshot[];
 }
 
 // One row in the Invoices tab's "eligible orders" table: a Shopify order that

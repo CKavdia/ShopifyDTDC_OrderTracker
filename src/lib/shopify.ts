@@ -62,7 +62,7 @@ async function shopifyFetch(
 }
 
 // GraphQL Admin API call, reusing the same client_credentials token as REST.
-async function shopifyGraphQL<T>(
+export async function shopifyGraphQL<T>(
   query: string,
   variables?: Record<string, unknown>
 ): Promise<T> {
@@ -249,6 +249,128 @@ const INVOICE_ORDER_QUERY = `
 // current quantity; and the order-level totals used for reconciliation are the
 // CURRENT sets (post-edit), not the original ones. So the invoice always
 // reflects what the order looks like now, matching Shopify.
+// --- Credit note events ----------------------------------------------------
+// Raw return/refund events on an order, each with the line quantities it
+// credits. Deduplication happens in lib/invoice/creditnote.ts.
+export interface CreditNoteEventRaw {
+  key: string; // "return:<gid>" | "refund:<gid>" — stable dedupe key
+  kind: "return" | "refund";
+  date: string; // ISO — return closedAt, else refund createdAt
+  lineQty: Array<{ lineId: string; qty: number }>;
+}
+
+const CREDIT_NOTE_EVENTS_QUERY = `
+  query CreditNoteEvents($id: ID!) {
+    order(id: $id) {
+      returns(first: 50) {
+        edges {
+          node {
+            id
+            status
+            closedAt
+            returnLineItems(first: 100) {
+              edges {
+                node {
+                  quantity
+                  ... on ReturnLineItem {
+                    fulfillmentLineItem { lineItem { id } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      refunds(first: 50) {
+        id
+        createdAt
+        refundLineItems(first: 100) {
+          edges {
+            node {
+              quantity
+              lineItem { id }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export async function getCreditNoteEvents(
+  shopifyOrderId: string
+): Promise<CreditNoteEventRaw[]> {
+  const gid = `gid://shopify/Order/${shopifyOrderId}`;
+  const data = await shopifyGraphQL<{
+    order: {
+      returns: {
+        edges: Array<{
+          node: {
+            id: string;
+            status: string;
+            closedAt: string | null;
+            returnLineItems: {
+              edges: Array<{
+                node: {
+                  quantity: number;
+                  fulfillmentLineItem: { lineItem: { id: string } } | null;
+                };
+              }>;
+            };
+          };
+        }>;
+      };
+      refunds: Array<{
+        id: string;
+        createdAt: string;
+        refundLineItems: {
+          edges: Array<{
+            node: { quantity: number; lineItem: { id: string } | null };
+          }>;
+        } | null;
+      }> | null;
+    } | null;
+  }>(CREDIT_NOTE_EVENTS_QUERY, { id: gid });
+
+  if (!data.order) throw new Error(`Order not found: ${shopifyOrderId}`);
+  const events: CreditNoteEventRaw[] = [];
+
+  for (const edge of data.order.returns?.edges ?? []) {
+    const r = edge.node;
+    if (r.status !== "CLOSED") continue; // pending returns credit nothing yet
+    const lineQty: CreditNoteEventRaw["lineQty"] = [];
+    for (const e of r.returnLineItems?.edges ?? []) {
+      const id = e.node.fulfillmentLineItem?.lineItem?.id;
+      if (id && e.node.quantity > 0) lineQty.push({ lineId: id, qty: e.node.quantity });
+    }
+    if (lineQty.length === 0) continue;
+    events.push({
+      key: `return:${r.id}`,
+      kind: "return",
+      // closedAt is the GST-relevant date; updatedAt is the best fallback.
+      date: r.closedAt || "",
+      lineQty,
+    });
+  }
+
+  for (const r of data.order.refunds ?? []) {
+    const lineQty: CreditNoteEventRaw["lineQty"] = [];
+    for (const e of r?.refundLineItems?.edges ?? []) {
+      const id = e.node.lineItem?.id;
+      if (id && e.node.quantity > 0) lineQty.push({ lineId: id, qty: e.node.quantity });
+    }
+    if (lineQty.length === 0) continue;
+    events.push({
+      key: `refund:${r.id}`,
+      kind: "refund",
+      date: r.createdAt,
+      lineQty,
+    });
+  }
+
+  return events;
+}
+
 export async function getOrderForInvoice(
   shopifyOrderId: string,
   opts: { asIssued?: boolean } = {}

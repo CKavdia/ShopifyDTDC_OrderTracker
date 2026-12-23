@@ -13,6 +13,12 @@ export function formatInvoiceNo(fy: string, counter: number): string {
   return `${seller.invoicePrefix}/${fy}/${String(counter).padStart(5, "0")}`;
 }
 
+// Credit notes run their own series beside the invoice series (GST requires a
+// sequential, gap-free credit note number sequence per financial year).
+export function formatCreditNoteNo(fy: string, counter: number): string {
+  return `${seller.invoicePrefix}-CN/${fy}/${String(counter).padStart(5, "0")}`;
+}
+
 // Extract the trailing sequence number from an invoice no (e.g. 1 from UN/2026-27/00001).
 export function parseSequence(invoiceNo: string): number {
   const m = invoiceNo.match(/(\d+)\s*$/);
