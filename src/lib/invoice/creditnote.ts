@@ -7,6 +7,7 @@
 import Decimal from "decimal.js";
 import { rupeesInWords, type InvoiceLine, type InvoiceModel } from "./calc";
 import type { CreditNoteEventRaw } from "../shopify";
+import type { InvoiceLineSnapshot } from "../data/types";
 
 Decimal.set({ rounding: Decimal.ROUND_HALF_UP });
 
@@ -97,20 +98,44 @@ function scaleLine(l: InvoiceLine, f: Decimal): InvoiceLine {
 // Build one credit note model per event, from the as-issued invoice model.
 // Service lines (shipping/COD, blank unit) never match a returned line id, so
 // notes cover goods only — the store does not refund the COD fee on returns.
+//
+// `invoicedLines` (the issued invoice's ledger snapshot) caps what a note can
+// credit: a refund event can cover a line REMOVED from the order before
+// payment (customer cancels one of three COD items) — that line was never on
+// the issued invoice, money never moved for it, and it must not be credited.
+// Snapshots are matched on title+variant (the snapshot predates storing
+// line-item ids); rows without a snapshot keep the uncapped behavior.
 export function buildCreditNotes(
   original: InvoiceModel,
-  events: CreditNoteEvent[]
+  events: CreditNoteEvent[],
+  invoicedLines?: InvoiceLineSnapshot[]
 ): CreditNoteBuild[] {
   const byKey = new Map(original.lines.map((l) => [l.key, l]));
   const orderName = original.order.name || "";
   const out: CreditNoteBuild[] = [];
+
+  // Creditable pool: quantity per title+variant that the issued invoice billed.
+  const pool = new Map<string, number>();
+  if (invoicedLines) {
+    for (const s of invoicedLines) {
+      if (s.service) continue;
+      const k = `${s.title}||${s.variantTitle || ""}`;
+      pool.set(k, (pool.get(k) ?? 0) + (s.qty || 0));
+    }
+  }
 
   for (const ev of events) {
     const lines: InvoiceLine[] = [];
     for (const [lineId, qty] of ev.lineQty) {
       const l = byKey.get(lineId);
       if (!l || qty <= 0 || l.qty.isZero()) continue;
-      const f = D(qty).div(l.qty);
+      // Cap at what the issued invoice billed for this product.
+      const k = `${l.title}||${l.variantTitle || ""}`;
+      const available = pool.get(k) ?? 0;
+      const creditable = invoicedLines ? Math.min(qty, available) : qty;
+      if (creditable <= 0) continue;
+      if (invoicedLines) pool.set(k, available - creditable);
+      const f = D(creditable).div(l.qty);
       if (f.lessThanOrEqualTo(0)) continue;
       lines.push(scaleLine(l, f));
     }

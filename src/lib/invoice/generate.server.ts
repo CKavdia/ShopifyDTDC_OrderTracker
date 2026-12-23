@@ -87,7 +87,7 @@ export async function prepareInvoiceItem(
 // filters by date range and existing CN rows, then mints and renders.
 export async function buildOrderCreditNotes(
   shopifyOrderId: string,
-  opts: { hideCodFee?: boolean } = {}
+  opts: { hideCodFee?: boolean; invoicedLines?: InvoiceLineSnapshot[] } = {}
 ): Promise<CreditNoteBuild[]> {
   const invoiceOrder = await getOrderForInvoice(shopifyOrderId, {
     asIssued: true,
@@ -97,7 +97,7 @@ export async function buildOrderCreditNotes(
   });
   const raw = await getCreditNoteEvents(shopifyOrderId);
   const events = dedupeCreditNoteEvents(raw);
-  return buildCreditNotes(original, events);
+  return buildCreditNotes(original, events, opts.invoicedLines);
 }
 
 export async function generateInvoicePdf(

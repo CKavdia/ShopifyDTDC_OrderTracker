@@ -8,6 +8,7 @@ import {
   type InvoiceMeta,
 } from "@/lib/invoice/render.server";
 import { data } from "@/lib/data";
+import type { InvoiceLineSnapshot } from "@/lib/data/types";
 
 // Puppeteer needs the Node.js runtime (not Edge).
 export const runtime = "nodejs";
@@ -71,9 +72,13 @@ export async function GET(request: NextRequest) {
     const hideCodFee = await data.getInvoiceHideCodFee();
     const ledger = await data.listInvoices();
 
-    // Original invoice per order (the note must reference it) and every
-    // existing credit note row, keyed by its return/refund event key.
-    const origByOrderId = new Map<string, { invoiceNo: string; invoiceDate: string }>();
+    // Original invoice per order (the note must reference it, and can only
+    // credit what that invoice billed) and every existing credit note row,
+    // keyed by its return/refund event key.
+    const origByOrderId = new Map<
+      string,
+      { invoiceNo: string; invoiceDate: string; lineItems?: InvoiceLineSnapshot[] }
+    >();
     const cnByKey = new Map<string, { invoiceNo: string; invoiceDate: string }>();
     for (const inv of ledger) {
       if (inv.type === "credit_note") {
@@ -82,6 +87,7 @@ export async function GET(request: NextRequest) {
         origByOrderId.set(inv.shopifyOrderId, {
           invoiceNo: inv.invoiceNo,
           invoiceDate: inv.invoiceDate,
+          lineItems: inv.lineItems || undefined,
         });
       }
     }
@@ -95,7 +101,10 @@ export async function GET(request: NextRequest) {
 
       let builds;
       try {
-        builds = await buildOrderCreditNotes(shopifyOrderId, { hideCodFee });
+        builds = await buildOrderCreditNotes(shopifyOrderId, {
+          hideCodFee,
+          invoicedLines: orig?.lineItems,
+        });
       } catch (err) {
         skipped.push(
           `${order.name} — build failed (${
