@@ -25,7 +25,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // App is dark-only (page chrome is hard-coded zinc-950). The `dark`
+      // class keeps shadcn primitives (buttons, dialogs, selects, inputs)
+      // on their dark tokens — without it they render light-mode white.
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>{children}</body>
     </html>
