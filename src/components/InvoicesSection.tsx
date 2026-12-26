@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Table,
   TableBody,
@@ -21,6 +21,7 @@ import { InvoiceRecord, EligibleInvoiceRow } from "@/lib/data/types";
 import { ManualInvoicePanel } from "@/components/ManualInvoicePanel";
 import { WholesaleUploadDialog } from "@/components/WholesaleUploadDialog";
 import {
+  AlertTriangle,
   RefreshCw,
   Download,
   FileText,
@@ -30,6 +31,8 @@ import {
   Tag,
   Upload,
 } from "lucide-react";
+import { auditInvoice, type AuditIssue } from "@/lib/invoice/audit";
+import { GstAuditDialog } from "@/components/GstAuditDialog";
 
 function inr(n: number): string {
   return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -123,6 +126,20 @@ export function InvoicesSection() {
   const [attaching, setAttaching] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
 
+  // GST audit: per-row anomaly flags (computed from the frozen snapshots) and
+  // the row whose issues are open in the review dialog.
+  const auditMap = useMemo(
+    () =>
+      new Map(
+        invoices
+          .filter((i) => i.type !== "credit_note")
+          .map((i) => [i.pageId, auditInvoice(i)] as const)
+      ),
+    [invoices]
+  );
+  const [auditTarget, setAuditTarget] = useState<InvoiceRecord | null>(null);
+  const [rerenderingAudit, setRerenderingAudit] = useState(false);
+
   // Date-range merged-PDF export
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
@@ -160,6 +177,8 @@ export function InvoicesSection() {
   const [overrideRate, setOverrideRate] = useState("5");
   const [overrideCurrentTotal, setOverrideCurrentTotal] = useState(0);
   const [overrideCollected, setOverrideCollected] = useState(0);
+  // Flat COD/shipping fee the invoice prints on top of the overridden goods.
+  const [overrideShippingFee, setOverrideShippingFee] = useState(0);
   const [savingOverride, setSavingOverride] = useState(false);
   const [overrideMsg, setOverrideMsg] = useState<string | null>(null);
 
@@ -302,6 +321,7 @@ export function InvoicesSection() {
       setOverrideRate(String(data.gstRate ?? 5));
       setOverrideCurrentTotal(data.currentTotal ?? 0);
       setOverrideCollected(data.collected ?? 0);
+      setOverrideShippingFee(data.shippingFee ?? 0);
     } catch (e) {
       setOverrideMsg(e instanceof Error ? e.message : "Failed to load item lines");
     } finally {
@@ -309,13 +329,15 @@ export function InvoicesSection() {
     }
   };
 
-  // Invoice grand total the saved override would print (GST on top).
+  // Invoice grand total the saved override would print (GST on top, plus the
+  // flat COD/shipping fee line the invoice always carries when not hidden).
   const overridePreviewTotal =
     overrideLines.reduce(
       (sum, l) => sum + Number(l.unitPrice || 0) * l.qty,
       0
     ) *
-    (1 + Number(overrideRate || 0) / 100);
+    (1 + Number(overrideRate || 0) / 100) +
+    overrideShippingFee;
 
   const saveOverride = async (clear: boolean) => {
     if (!overrideTarget) return;
@@ -631,6 +653,54 @@ export function InvoicesSection() {
     } finally {
       setAttaching(false);
       setAttachTarget(null);
+    }
+  };
+
+  // Mark a row's GST anomalies as reviewed: the audit badge hides, the flag
+  // persists in Notion. Optimistic flip; revert on failure.
+  const markReviewed = async (inv: InvoiceRecord) => {
+    setInvoices((prev) =>
+      prev.map((p) =>
+        p.pageId === inv.pageId ? { ...p, gstReviewed: true } : p
+      )
+    );
+    setAuditTarget(null);
+    try {
+      const res = await fetch("/api/invoices/wholesale", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pageId: inv.pageId, reviewed: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save");
+    } catch {
+      setInvoices((prev) =>
+        prev.map((p) =>
+          p.pageId === inv.pageId ? { ...p, gstReviewed: false } : p
+        )
+      );
+      alert("Could not save the reviewed flag. Try again.");
+    }
+  };
+
+  // Re-render a wholesale PDF with the shipping fee re-rated under the slab
+  // rule (fee total and grand total unchanged; ledger amounts updated).
+  const rerenderInvoice = async (inv: InvoiceRecord) => {
+    setRerenderingAudit(true);
+    try {
+      const res = await fetch("/api/invoices/wholesale/rerender", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pageId: inv.pageId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Re-render failed");
+      setAuditTarget(null);
+      await load();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Re-rendering the PDF failed");
+    } finally {
+      setRerenderingAudit(false);
     }
   };
 
@@ -1176,6 +1246,21 @@ export function InvoicesSection() {
                         updated
                       </span>
                     )}
+                    {(() => {
+                      const issues = auditMap.get(inv.pageId) ?? [];
+                      if (issues.length === 0 || inv.gstReviewed) return null;
+                      return (
+                        <button
+                          type="button"
+                          className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-normal text-amber-300 align-middle cursor-pointer hover:bg-amber-500/25"
+                          title={issues.map((i) => i.message).join("\n")}
+                          onClick={() => setAuditTarget(inv)}
+                        >
+                          <AlertTriangle className="inline h-3 w-3 mr-1 align-[-1px]" />
+                          {issues.length} GST
+                        </button>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell className="text-zinc-400 text-sm">
                     {fmtDate(inv.invoiceDate)}
@@ -1327,6 +1412,15 @@ export function InvoicesSection() {
           </TableBody>
         </Table>
       </div>
+
+      <GstAuditDialog
+        inv={auditTarget}
+        issues={auditTarget ? auditMap.get(auditTarget.pageId) ?? [] : []}
+        onClose={() => setAuditTarget(null)}
+        onMarkReviewed={() => auditTarget && markReviewed(auditTarget)}
+        onRerender={() => auditTarget && rerenderInvoice(auditTarget)}
+        rerendering={rerenderingAudit}
+      />
 
       <Dialog
         open={overrideTarget !== null}

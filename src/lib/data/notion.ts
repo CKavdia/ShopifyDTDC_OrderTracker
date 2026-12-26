@@ -20,6 +20,9 @@ import {
 import { parseInvoicePdf, parsedItemsToSnapshot } from "../invoice/parse";
 import { compressPdfForUpload } from "../invoice/compress.server";
 import { stampInvoiceNumber } from "../invoice/stamp.server";
+import { auditInvoice } from "../invoice/audit";
+import { computeShippingReprice } from "../invoice/reprice";
+import { repriceShippingInPdf } from "../invoice/reprice.server";
 import {
   financialYear,
   formatInvoiceNo,
@@ -1705,8 +1708,17 @@ export const notionProvider: DataProvider = {
       property: "Shopify Order ID",
       rich_text: { equals: shopifyOrderId },
     });
-    if (rows.length === 0) return null;
-    const props = (rows[0] as { properties: Record<string, unknown> }).properties;
+    // Credit-note rows share the order's ID; only the invoice row holds the
+    // override.
+    const row = rows.find(
+      (r) =>
+        ((r as { properties: Record<string, unknown> }).properties[
+          TYPE_PROP
+        ] as { select?: { name: string } | null })?.select?.name !==
+        TYPE_CREDIT_NOTE
+    );
+    if (!row) return null;
+    const props = (row as { properties: Record<string, unknown> }).properties;
     return readPriceOverride(props);
   },
 
@@ -1730,9 +1742,17 @@ export const notionProvider: DataProvider = {
       property: "Shopify Order ID",
       rich_text: { equals: shopifyOrderId },
     });
-    if (rows.length === 0)
+    // Only the invoice row (never a credit-note row) holds the override.
+    const row = rows.find(
+      (r) =>
+        ((r as { properties: Record<string, unknown> }).properties[
+          TYPE_PROP
+        ] as { select?: { name: string } | null })?.select?.name !==
+        TYPE_CREDIT_NOTE
+    );
+    if (!row)
       throw new Error(`No invoice ledger row for order ${shopifyOrderId}`);
-    const pageId = (rows[0] as { id: string }).id;
+    const pageId = (row as { id: string }).id;
     const res = await fetch(`${NOTION_API}/pages/${pageId}`, {
       method: "PATCH",
       headers: headers(),
@@ -1926,6 +1946,22 @@ export const notionProvider: DataProvider = {
     }
   },
 
+  async setInvoiceGstReviewed(pageId: string, reviewed: boolean): Promise<void> {
+    const dbId = await getInvoicesDatabaseId();
+    await ensureInvoiceTypeProps(dbId);
+    const res = await fetch(`${NOTION_API}/pages/${pageId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: { [REVIEWED_PROP]: { checkbox: reviewed } },
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(`Failed to save GST reviewed flag: ${err.slice(0, 200)}`);
+    }
+  },
+
   // Attach (or re-attach) the seller's original PDF on an existing ledger row.
   async attachWholesalePdf(
     pageId: string,
@@ -1998,6 +2034,126 @@ export const notionProvider: DataProvider = {
     return { invoiceNo: title };
   },
 
+  // Re-issue a wholesale row's PDF from its own frozen snapshot with the
+  // shipping/COD fee re-rated under the slab rule. The fee line's
+  // tax-inclusive total and the invoice's grand total never change — only the
+  // fee's taxable value / GST heads move — so the ledger amounts and the
+  // printed document always agree. The seller's original PDF is untouched.
+  async rerenderWholesaleInvoice(pageId: string): Promise<{
+    invoiceNo: string;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    igst: number;
+  }> {
+    const row = (await this.listInvoices()).find((r) => r.pageId === pageId);
+    if (!row) throw new Error("Ledger row not found.");
+    if (row.type !== "wholesale")
+      throw new Error("Only wholesale invoices can be re-rendered this way.");
+
+    const snapshot = row.lineItems ?? [];
+    if (snapshot.length === 0)
+      throw new Error("No line snapshot on this row — nothing to rebuild from.");
+
+    const audit = auditInvoice({
+      type: row.type,
+      taxableValue: row.taxableValue,
+      cgst: row.cgst,
+      sgst: row.sgst,
+      igst: row.igst,
+      grandTotal: row.grandTotal,
+      priceOverride: row.priceOverride,
+      lineItems: snapshot,
+    });
+    const fixable = audit.filter((i) => i.fixable);
+    if (fixable.length === 0)
+      throw new Error("No fixable shipping-GST issue on this invoice.");
+    const correctedRate = fixable[0].suggestedRate ?? 5;
+
+    // The seller's original document is repriced in place — whited-out and
+    // redrawn cells only — so the re-issued PDF stays byte-for-byte the
+    // seller's layout. Rebuilding on our own template would change the
+    // document, which is exactly what must not happen.
+    if (!row.origPdfUrl) {
+      throw new Error(
+        "No original PDF on this row — the seller's document is needed to re-price it."
+      );
+    }
+    const serviceLine = snapshot.find((l) => l.service);
+    if (!serviceLine) throw new Error("No shipping/COD fee line in the snapshot.");
+    const r = computeShippingReprice(
+      {
+        taxableValue: row.taxableValue,
+        cgst: row.cgst,
+        sgst: row.sgst,
+        igst: row.igst,
+      },
+      snapshot,
+      correctedRate
+    );
+    const origBuf = Buffer.from(await (await fetch(row.origPdfUrl)).arrayBuffer());
+    const repriced = await repriceShippingInPdf(
+      origBuf,
+      r,
+      { title: serviceLine.title || "Shipping & Forwarding Charges", hsn: serviceLine.hsn || "" }
+    );
+
+    // The re-issued document carries our UN/FY number over the seller's, same
+    // as the upload flow does — the reprice only moved the tax figures.
+    const stamped = await stampInvoiceNumber(
+      repriced.bytes,
+      row.orderNumber || serviceLine.title,
+      row.invoiceNo
+    );
+
+    // Attach first, patch the ledger figures only on success — a failed
+    // upload must never leave amounts on the row that the PDF doesn't show.
+    await attachInvoicePdf(
+      pageId,
+      PDF_PROP,
+      `invoice-${row.invoiceNo.replace(/\//g, "-")}.pdf`,
+      await compressPdfForUpload(stamped.bytes)
+    );
+
+    // New figures: row sums with the fee line re-split (2dp), grand total kept.
+    const num = (n: number) => Math.round(n * 100) / 100;
+    const taxableValue = num(r.newRowTaxable);
+    const cgst = num(r.newCgst);
+    const sgst = num(r.newSgst);
+    const igst = num(r.newIgst);
+    await fetch(`${NOTION_API}/pages/${pageId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Taxable Value": { number: taxableValue },
+          CGST: { number: cgst },
+          SGST: { number: sgst },
+          IGST: { number: igst },
+        },
+      }),
+    });
+
+    // Freeze the corrected snapshot (goods lines unchanged, service lines
+    // re-rated). Grand Total on the row is untouched by design.
+    const byIndex = new Map(r.lines.map((n) => [n.index, n]));
+    const newSnapshot: InvoiceLineSnapshot[] = snapshot.map((l, idx) => {
+      const corrected = byIndex.get(idx);
+      if (!corrected) return l;
+      return {
+        ...l,
+        rate: corrected.rate,
+        taxableValue: corrected.taxableValue,
+        cgst: corrected.cgst,
+        sgst: corrected.sgst,
+        igst: corrected.igst,
+      };
+    });
+    await patchLineItems(pageId, newSnapshot);
+
+    return { invoiceNo: row.invoiceNo, taxableValue, cgst, sgst, igst };
+  },
+
   async renumberInvoicesByDate(
     fy: string
   ): Promise<{ changed: RenumberChange[]; errors: string[] }> {
@@ -2040,6 +2196,8 @@ export const notionProvider: DataProvider = {
           : "retail";
       const filed =
         (props[FILED_PROP] as { checkbox?: boolean | null })?.checkbox === true;
+      const gstReviewed =
+        (props[REVIEWED_PROP] as { checkbox?: boolean | null })?.checkbox === true;
       const pdfFiles = (props[PDF_PROP] as {
         files?: Array<{ type: string; file?: { url?: string }; external?: { url?: string } }>;
       })?.files || [];
@@ -2067,6 +2225,7 @@ export const notionProvider: DataProvider = {
         status: select,
         type,
         filed,
+        gstReviewed,
         hsn: text(HSN_PROP),
         quantity: num(QTY_PROP),
         gstin: text(GSTIN_PROP),
@@ -2421,6 +2580,7 @@ async function ensureCreditNoteProps(dbId: string): Promise<void> {
   }
 }
 const FILED_PROP = "Filed";
+const REVIEWED_PROP = "GST Reviewed";
 const PDF_PROP = "Invoice PDF";
 const ORIG_PDF_PROP = "Original PDF";
 const HSN_PROP = "HSN";
@@ -2435,6 +2595,7 @@ async function ensureInvoiceTypeProps(dbId: string): Promise<void> {
       db.properties &&
       db.properties[TYPE_PROP] &&
       db.properties[FILED_PROP] &&
+      db.properties[REVIEWED_PROP] &&
       db.properties[PDF_PROP] &&
       db.properties[ORIG_PDF_PROP] &&
       db.properties[HSN_PROP] &&
@@ -2449,15 +2610,20 @@ async function ensureInvoiceTypeProps(dbId: string): Promise<void> {
     headers: headers(),
     body: JSON.stringify({
       properties: {
+        // Notion replaces a select's option list wholesale, so all known
+        // options go back every time this patch runs — otherwise the Credit
+        // Note option vanishes and Type filters start 400ing.
         [TYPE_PROP]: {
           select: {
             options: [
               { name: TYPE_RETAIL, color: "blue" },
               { name: TYPE_WHOLESALE, color: "purple" },
+              { name: TYPE_CREDIT_NOTE, color: "red" },
             ],
           },
         },
         [FILED_PROP]: { checkbox: {} },
+        [REVIEWED_PROP]: { checkbox: {} },
         [PDF_PROP]: { files: {} },
         [ORIG_PDF_PROP]: { files: {} },
         [HSN_PROP]: { rich_text: {} },
@@ -3008,11 +3174,19 @@ async function assignInvoiceNumber(
   input: InvoiceLogInput
 ): Promise<{ invoiceNo: string; reused: boolean }> {
   const dbId = await getInvoicesDatabaseId();
+  // The reuse query below filters on Type ≠ "Credit Note"; Notion rejects a
+  // select filter naming an option the schema lacks, so make sure the option
+  // exists first (no-op when it does).
+  await ensureCreditNoteProps(dbId);
 
-  // Reuse if this order already has an invoice.
+  // Reuse if this order already has an invoice. Credit-note rows carry the
+  // same Shopify Order ID — they must never satisfy this lookup, or a
+  // regenerated invoice would reuse the CN's number instead of its own.
   const existing = await queryDatabase(dbId, {
-    property: "Shopify Order ID",
-    rich_text: { equals: input.shopifyOrderId },
+    and: [
+      { property: "Shopify Order ID", rich_text: { equals: input.shopifyOrderId } },
+      { property: TYPE_PROP, select: { does_not_equal: TYPE_CREDIT_NOTE } },
+    ],
   });
   if (existing.length > 0) {
     const pageId = (existing[0] as { id: string }).id;
@@ -3136,6 +3310,14 @@ async function assignInvoiceNumber(
     throw new Error(`Failed to create invoice ledger row: ${err.slice(0, 200)}`);
   }
   const createdId = ((await createRes.json()) as { id: string }).id;
+
+  if (input.lineItems?.length) {
+    try {
+      await patchLineItems(createdId, input.lineItems);
+    } catch (e) {
+      console.error("Invoice snapshot write failed:", e);
+    }
+  }
 
   // Keep the series numbered in date order: every fresh mint re-sorts the
   // unfiled rows of this FY by invoice date (filed rows are frozen anchors and
