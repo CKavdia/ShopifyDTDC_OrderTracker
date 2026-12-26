@@ -15,7 +15,12 @@ import {
   GST_STATE_NAMES,
   SHIPPING_GST_RATE,
 } from "./config";
-import { rupeesInWords, type InvoiceLine, type InvoiceModel } from "./calc";
+import {
+  rupeesInWords,
+  shippingGstRateForGoods,
+  type InvoiceLine,
+  type InvoiceModel,
+} from "./calc";
 import type { InvoiceAddress, InvoiceOrder } from "../shopify";
 
 Decimal.set({ rounding: Decimal.ROUND_HALF_UP });
@@ -121,6 +126,9 @@ export function buildManualInvoiceModel(input: ManualInvoiceInput): InvoiceModel
 
   const shippingAmount = D(input.shipping.amount);
   if (shippingAmount.greaterThan(0)) {
+    // Same rule as Shopify orders: the fee's GST rate follows the goods mix
+    // (slab comparison on taxable value), not the form's stored dropdown.
+    const shippingGstRate = shippingGstRateForGoods(lines);
     lines.push(
       computeManualLine(
         {
@@ -130,7 +138,7 @@ export function buildManualInvoiceModel(input: ManualInvoiceInput): InvoiceModel
           unit: "", // service line — kept out of the pieces total
           qty: 1,
           rate: input.shipping.amount,
-          gstRate: input.shipping.gstRate,
+          gstRate: shippingGstRate.toNumber(),
           discount: 0,
         },
         intraState,
