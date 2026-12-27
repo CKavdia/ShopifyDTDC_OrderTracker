@@ -16,8 +16,10 @@ export const runtime = "nodejs";
 const TZ_OFFSET = "+05:30";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Download every invoice for paid orders created in [start, end] as one merged
-// PDF, minting invoice numbers for any order not yet invoiced. Wholesale
+// Download every invoice for orders created in [start, end] as one merged PDF,
+// minting invoice numbers for any paid order not yet invoiced. Refunded orders
+// join only when their invoice was already issued (keeps the number series
+// gap-free after refunds). Wholesale
 // invoices recorded in the range join the same PDF, spliced into series order
 // by invoice number (their PDFs come straight off the Notion row attachments).
 // Orders are processed oldest-first and sequentially (respects the numbering
@@ -44,10 +46,22 @@ export async function GET(request: NextRequest) {
     const startISO = `${start}T00:00:00${TZ_OFFSET}`;
     const endISO = `${end}T23:59:59${TZ_OFFSET}`;
 
-    const orders = await getPaidOrdersInRange(startISO, endISO);
+    const orders = await getPaidOrdersInRange(
+      startISO,
+      endISO,
+      // Refunded and payment-pending orders join the fetch so invoices already
+      // issued for them stay in the series. Refunded/pending orders without a
+      // ledger row are skipped below — the export never mints an invoice for
+      // an order that wasn't paid (or later refunded) at issue time.
+      "paid,partially_paid,pending,partially_refunded,refunded"
+    );
 
     // Render already-issued invoices with their real ledger date, not "now".
-    const issued = await data.listInvoices();
+    // Credit-note rows share the order's ID — exclude them so a CN never
+    // supplies the order's invoice date (or number) here.
+    const issued = (await data.listInvoices()).filter(
+      (inv) => inv.type !== "credit_note"
+    );
     const dateByOrderId = new Map(
       issued.map((inv) => [inv.shopifyOrderId, inv.invoiceDate])
     );
@@ -58,14 +72,40 @@ export async function GET(request: NextRequest) {
     for (const order of orders) {
       const shopifyOrderId = String(order.id);
       const storedDate = dateByOrderId.get(shopifyOrderId);
+      // Refunded and pending orders only join when their invoice was already
+      // issued; a refund or pending status after minting must not leave a gap
+      // in the number series, and an unpaid order must not mint a fresh one.
+      if (
+        (order.financial_status === "refunded" ||
+          order.financial_status === "pending") &&
+        !storedDate
+      )
+        continue;
       // Reused -> keep its original invoice date; new -> date it at the sale date.
       const invoiceDate = storedDate
         ? new Date(storedDate)
         : new Date(order.created_at);
-      const { model, meta } = await prepareInvoiceItem(shopifyOrderId, {
-        invoiceDate,
-        hideCodFee,
-      });
+      // Shopify/Notion calls inside prep hit transient network resets on this
+      // machine — retry before failing the whole export.
+      let prepared: Awaited<ReturnType<typeof prepareInvoiceItem>> | null = null;
+      let prepErr: unknown;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          prepared = await prepareInvoiceItem(shopifyOrderId, {
+            invoiceDate,
+            hideCodFee,
+            // Fully-refunded order: render the invoice exactly as issued at sale
+            // time — live Shopify totals/quantities no longer carry them.
+            asIssued: order.financial_status === "refunded",
+          });
+          break;
+        } catch (e) {
+          prepErr = e;
+          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        }
+      }
+      if (prepared === null) throw prepErr;
+      const { model, meta } = prepared;
       items.push({ model, meta });
     }
 
@@ -92,12 +132,23 @@ export async function GET(request: NextRequest) {
         continue;
       }
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`status ${res.status}`);
-        wholesalePdfs.push({
-          invoiceNo: inv.invoiceNo,
-          bytes: Buffer.from(await res.arrayBuffer()),
-        });
+        // Network blips (ECONNRESET family) hit one file in a long export now
+        // and then — retry before giving up and skipping the row.
+        let bytes: Buffer | null = null;
+        let lastErr: unknown;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`status ${res.status}`);
+            bytes = Buffer.from(await res.arrayBuffer());
+            break;
+          } catch (e) {
+            lastErr = e;
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          }
+        }
+        if (bytes === null) throw lastErr;
+        wholesalePdfs.push({ invoiceNo: inv.invoiceNo, bytes });
       } catch (err) {
         skipped.push(
           `${inv.invoiceNo} — PDF download failed (${

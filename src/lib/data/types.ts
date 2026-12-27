@@ -292,6 +292,9 @@ export interface DataProvider {
   getOrCreateInvoiceNumber(
     input: InvoiceLogInput
   ): Promise<{ invoiceNo: string; reused: boolean }>;
+  getOrCreateCreditNote(
+    input: CreditNoteLogInput
+  ): Promise<{ invoiceNo: string; pageId: string; reused: boolean }>;
   // List issued invoices (newest first) for the Invoices page.
   listInvoices(): Promise<InvoiceRecord[]>;
   // Re-sort the unfiled invoices of a financial year so numbers follow date
@@ -325,6 +328,19 @@ export interface DataProvider {
   }>;
   // Mark an invoice's GST return as filed (locks its number in place).
   setInvoiceFiled(pageId: string, filed: boolean): Promise<void>;
+  // Mark an invoice's GST anomalies as reviewed by a human (hides the audit
+  // badge without changing any figures).
+  setInvoiceGstReviewed(pageId: string, reviewed: boolean): Promise<void>;
+  // Re-issue a wholesale row's PDF from its own frozen snapshot with the
+  // shipping/COD fee re-rated under the slab rule (grand total unchanged),
+  // then update the row's GST amounts + snapshot to match.
+  rerenderWholesaleInvoice(pageId: string): Promise<{
+    invoiceNo: string;
+    taxableValue: number;
+    cgst: number;
+    sgst: number;
+    igst: number;
+  }>;
   // Attach the seller's original PDF to an existing row (files property
   // "Original PDF").
   attachWholesalePdf(pageId: string, filename: string, pdfData: Buffer): Promise<void>;
@@ -481,8 +497,16 @@ export interface InvoiceRecord {
   grandTotal: number;
   fy: string;
   status: string;
-  type: "retail" | "wholesale";
+  type: "retail" | "wholesale" | "credit_note";
   filed: boolean;
+  // True when a human marked this row's GST anomalies as reviewed (hides the
+  // audit badge in the UI).
+  gstReviewed: boolean;
+  // Credit-note rows only: the invoice the note reverses, and the Shopify
+  // return/refund key that deduplicates re-mints.
+  origInvoiceNo?: string;
+  origInvoiceDate?: string;
+  cnKey?: string;
   hsn: string; // wholesale uploads only — whole-invoice HSN for GSTR-1
   quantity?: number; // wholesale uploads only — total goods qty for GSTR-1
   gstin: string; // wholesale uploads only — buyer GSTIN, printed on the re-issued PDF
@@ -490,6 +514,24 @@ export interface InvoiceRecord {
   origPdfUrl: string; // Notion attachment URL for the seller's original PDF, else ""
   priceOverride: InvoicePriceOverride | null;
   lineItems?: InvoiceLineSnapshot[]; // frozen at issue time; absent on rows from before the snapshot existed
+}
+
+// Ledger input for a credit note row (one per closed return / refund event).
+export interface CreditNoteLogInput {
+  shopifyOrderId: string;
+  orderNumber: string;
+  customerName: string;
+  invoiceDate: string; // ISO — the credit note's own date (return close / refund)
+  placeOfSupply: string;
+  taxableValue: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+  grandTotal: number;
+  cnKey: string; // "return:<gid>" | "refund:<gid>" — dedupes re-mints
+  origInvoiceNo: string;
+  origInvoiceDate: string; // YYYY-MM-DD
+  lineItems?: InvoiceLineSnapshot[];
 }
 
 // One row in the Invoices tab's "eligible orders" table: a Shopify order that

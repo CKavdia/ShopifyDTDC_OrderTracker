@@ -62,7 +62,7 @@ async function shopifyFetch(
 }
 
 // GraphQL Admin API call, reusing the same client_credentials token as REST.
-async function shopifyGraphQL<T>(
+export async function shopifyGraphQL<T>(
   query: string,
   variables?: Record<string, unknown>
 ): Promise<T> {
@@ -249,8 +249,154 @@ const INVOICE_ORDER_QUERY = `
 // current quantity; and the order-level totals used for reconciliation are the
 // CURRENT sets (post-edit), not the original ones. So the invoice always
 // reflects what the order looks like now, matching Shopify.
-export async function getOrderForInvoice(
+// --- Credit note events ----------------------------------------------------
+// Raw return/refund events on an order, each with the line quantities it
+// credits. Deduplication happens in lib/invoice/creditnote.ts.
+export interface CreditNoteEventRaw {
+  key: string; // "return:<gid>" | "refund:<gid>" — stable dedupe key
+  kind: "return" | "refund";
+  date: string; // ISO — return closedAt, else refund createdAt
+  lineQty: Array<{ lineId: string; qty: number }>;
+}
+
+const CREDIT_NOTE_EVENTS_QUERY = `
+  query CreditNoteEvents($id: ID!) {
+    order(id: $id) {
+      returns(first: 50) {
+        edges {
+          node {
+            id
+            status
+            closedAt
+            returnLineItems(first: 100) {
+              edges {
+                node {
+                  quantity
+                  ... on ReturnLineItem {
+                    fulfillmentLineItem { lineItem { id } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      refunds(first: 50) {
+        id
+        createdAt
+        totalRefundedSet { shopMoney { amount } }
+        refundLineItems(first: 100) {
+          edges {
+            node {
+              quantity
+              restockType
+              lineItem { id }
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export async function getCreditNoteEvents(
   shopifyOrderId: string
+): Promise<CreditNoteEventRaw[]> {
+  const gid = `gid://shopify/Order/${shopifyOrderId}`;
+  const data = await shopifyGraphQL<{
+    order: {
+      returns: {
+        edges: Array<{
+          node: {
+            id: string;
+            status: string;
+            closedAt: string | null;
+            returnLineItems: {
+              edges: Array<{
+                node: {
+                  quantity: number;
+                  fulfillmentLineItem: { lineItem: { id: string } } | null;
+                };
+              }>;
+            };
+          };
+        }>;
+      };
+      refunds: Array<{
+        id: string;
+        createdAt: string;
+        totalRefundedSet?: { shopMoney: { amount: string } } | null;
+        refundLineItems: {
+          edges: Array<{
+            node: {
+              quantity: number;
+              restockType: string;
+              lineItem: { id: string } | null;
+            };
+          }>;
+        } | null;
+      }> | null;
+    } | null;
+  }>(CREDIT_NOTE_EVENTS_QUERY, { id: gid });
+
+  if (!data.order) throw new Error(`Order not found: ${shopifyOrderId}`);
+  const events: CreditNoteEventRaw[] = [];
+
+  for (const edge of data.order.returns?.edges ?? []) {
+    const r = edge.node;
+    if (r.status !== "CLOSED") continue; // pending returns credit nothing yet
+    const lineQty: CreditNoteEventRaw["lineQty"] = [];
+    for (const e of r.returnLineItems?.edges ?? []) {
+      const id = e.node.fulfillmentLineItem?.lineItem?.id;
+      if (id && e.node.quantity > 0) lineQty.push({ lineId: id, qty: e.node.quantity });
+    }
+    if (lineQty.length === 0) continue;
+    events.push({
+      key: `return:${r.id}`,
+      kind: "return",
+      // closedAt is the GST-relevant date; updatedAt is the best fallback.
+      date: r.closedAt || "",
+      lineQty,
+    });
+  }
+
+  for (const r of data.order.refunds ?? []) {
+    // A ₹0 refund usually moves no money — it is Shopify's bookkeeping for
+    // order edits (CANCEL restock), e.g. a BOGO sale's free items recorded as
+    // a duplicate line pair that a zero refund zeroes out, or a pre-payment
+    // cancellation. But a ₹0 refund with restockType RETURN means goods
+    // actually came back and the store credit was recorded outside the
+    // refund — that still reverses the invoice. So skip only when no money
+    // moved AND nothing was restocked.
+    const refundedAmount = Number(r?.totalRefundedSet?.shopMoney?.amount || 0);
+    const lines = (r?.refundLineItems?.edges ?? []).filter(
+      (e) => e.node.lineItem?.id && e.node.quantity > 0
+    );
+    if (!(refundedAmount > 0)) {
+      const goodsBack = lines.some((e) =>
+        ["RETURN", "RESTOCK", "LEGACY_RESTOCK"].includes(e.node.restockType)
+      );
+      if (!goodsBack) continue;
+    }
+    const lineQty: CreditNoteEventRaw["lineQty"] = [];
+    for (const e of lines) {
+      lineQty.push({ lineId: e.node.lineItem!.id, qty: e.node.quantity });
+    }
+    if (lineQty.length === 0) continue;
+    events.push({
+      key: `refund:${r.id}`,
+      kind: "refund",
+      date: r.createdAt,
+      lineQty,
+    });
+  }
+
+  return events;
+}
+
+export async function getOrderForInvoice(
+  shopifyOrderId: string,
+  opts: { asIssued?: boolean } = {}
 ): Promise<InvoiceOrder> {
   const gid = `gid://shopify/Order/${shopifyOrderId}`;
   const data = await shopifyGraphQL<{
@@ -299,6 +445,28 @@ export async function getOrderForInvoice(
 
   if (!data.order) throw new Error(`Order not found: ${shopifyOrderId}`);
   const o = data.order;
+
+  // As-issued reconstruction (fully-refunded orders): rebuild the invoice
+  // exactly as it was minted at sale time — original quantities and totals,
+  // returns and refunds ignored — so a refund never blanks an issued invoice.
+  if (opts.asIssued) {
+    return {
+      ...o,
+      shippingTitle: o.shippingLine?.title ?? null,
+      hasClosedReturn: false,
+      discounts: (o.discountApplications?.edges ?? []).map(({ node }) => ({
+        name: node.code || node.title || "",
+        percentage:
+          node.value?.__typename === "PricingPercentageValue" &&
+          typeof node.value.percentage === "number"
+            ? node.value.percentage
+            : null,
+      })),
+      lineItems: o.lineItems.edges
+        .map((e) => e.node)
+        .map(({ variant, ...li }) => ({ ...li, imageUrl: variant?.image?.url ?? null })),
+    };
+  }
 
   const scale = (m: InvoiceMoney, factor: number): InvoiceMoney => ({
     shopMoney: { amount: (Number(m.shopMoney.amount) * factor).toString() },
@@ -582,15 +750,19 @@ export async function getUnfulfilledOrders(updatedAtMin?: string): Promise<Shopi
   });
 }
 
-// Paid orders created within [startISO, endISO], oldest-first. Used by the
-// date-range invoice export (which mints invoices for any not yet invoiced).
+// Orders created within [startISO, endISO] matching the given financial
+// status(es), oldest-first. Used by the date-range invoice export (which mints
+// invoices for any not yet invoiced) and the GSTR-1 / bk-notes builders. The
+// comma-separated Shopify filter lets callers widen the window — e.g. to keep
+// already-issued invoices visible after their order was refunded.
 export async function getPaidOrdersInRange(
   startISO: string,
-  endISO: string
+  endISO: string,
+  financialStatus: string = "paid"
 ): Promise<ShopifyOrder[]> {
   const orders = await fetchOrdersPaginated({
     status: "any",
-    financial_status: "paid",
+    financial_status: financialStatus,
     created_at_min: startISO,
     created_at_max: endISO,
   });

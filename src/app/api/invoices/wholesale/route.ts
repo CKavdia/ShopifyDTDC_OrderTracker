@@ -135,20 +135,33 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// Mark an invoice's GST return filed (or un-file it).
+// Mark an invoice's GST return filed (or un-file it), or mark its GST
+// anomalies as reviewed by a human (hides the audit badge).
 export async function PATCH(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
       pageId?: string;
       filed?: boolean;
+      reviewed?: boolean;
     };
     if (!body.pageId) {
       return NextResponse.json({ error: "pageId is required." }, { status: 400 });
     }
-    await data.setInvoiceFiled(body.pageId, body.filed !== false);
+    if (body.filed === undefined && body.reviewed === undefined) {
+      return NextResponse.json(
+        { error: "Nothing to update — pass filed or reviewed." },
+        { status: 400 }
+      );
+    }
+    if (body.reviewed !== undefined) {
+      await data.setInvoiceGstReviewed(body.pageId, body.reviewed !== false);
+    }
+    if (body.filed !== undefined) {
+      await data.setInvoiceFiled(body.pageId, body.filed !== false);
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
-    console.error("Filed flag update failed:", err);
+    console.error("Invoice flag update failed:", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Update failed" },
       { status: 500 }
