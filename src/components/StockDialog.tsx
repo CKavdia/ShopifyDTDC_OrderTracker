@@ -48,8 +48,9 @@ interface StockDialogProps {
   description?: string;
   // Order context enables line-item hints + ledger restore tracking.
   orderId?: string;
-  // Whether the ledger write records the booking or marks a restore.
-  stockMode?: "book" | "restore";
+  // Whether the ledger write records the booking, marks a restore, or (for
+  // ad-hoc edits) skips the ledger entirely.
+  stockMode?: "book" | "restore" | "update";
   // View-only: no save button, no writes — just current counts.
   readOnly?: boolean;
   // Standalone handles (influencer Add Product) when there is no order.
@@ -194,8 +195,9 @@ export function StockDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           updates,
-          orderId,
-          mode: orderId ? stockMode : undefined,
+          // Ad-hoc updates write metafields only — no order ledger.
+          orderId: stockMode === "update" ? undefined : orderId,
+          mode: orderId && stockMode !== "update" ? stockMode : undefined,
         }),
       });
       const json = await res.json();

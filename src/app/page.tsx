@@ -919,7 +919,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   // beforeStock runs the booking/status change first; the stock write follows.
   const [stockDialog, setStockDialog] = useState<{
     orderId: string;
-    mode: "book" | "restore";
+    mode: "book" | "restore" | "update";
     readOnly?: boolean;
     beforeStock?: () => Promise<{ ok: boolean; error?: string }>;
     onDone?: (result: StockUpdatesResult | null) => void;
@@ -1840,6 +1840,21 @@ Thank you! ${E.heart}
                               }}
                             >
                               Check Existing Stock
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs border-blue-500/40 text-blue-400 hover:text-blue-300 hover:bg-blue-500/10"
+                              disabled={actionLoading === `stock-${order.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setStockDialog({
+                                  orderId: order.id,
+                                  mode: "update",
+                                });
+                              }}
+                            >
+                              Update Stock
                             </Button>
                           </div>
                           {cachedLineItems[order.id] === undefined ? (
@@ -2963,14 +2978,18 @@ Thank you! ${E.heart}
               ? "Existing Stock"
               : stockDialog.mode === "restore"
                 ? "Restore Stock (RTO Received)"
-                : "Ready Stock"
+                : stockDialog.mode === "update"
+                  ? "Update Stock"
+                  : "Ready Stock"
           }
           description={
             stockDialog.readOnly
               ? "Current ready-stock counts per size, live from Shopify metafields."
               : stockDialog.mode === "restore"
                 ? "Booking-time changes are shown above. Type the counts you want now — blank = unchanged, nothing is auto-added."
-                : "Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
+                : stockDialog.mode === "update"
+                  ? "Type the new counts — only changed sizes are written. Ad-hoc edit: no booking ledger recorded."
+                  : "Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
           }
           orderId={stockDialog.orderId}
           stockMode={stockDialog.mode}
@@ -2978,7 +2997,9 @@ Thank you! ${E.heart}
           confirmLabel={
             stockDialog.mode === "restore"
               ? "Save Stock & Mark RTO Received"
-              : "Save Stock & Book"
+              : stockDialog.mode === "update"
+                ? "Save Stock"
+                : "Save Stock & Book"
           }
           beforeStock={stockDialog.beforeStock}
           onDone={(result) => stockDialog.onDone?.(result)}
