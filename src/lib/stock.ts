@@ -157,6 +157,14 @@ export async function applyStockUpdates(
       }
     }
 
+    // Zero = "drop the size" — same convention as the AddProductTool
+    // ready-stock editor, so stored maps never carry zero entries.
+    for (const type of ["top", "bottom"] as const) {
+      for (const [size, qty] of Object.entries(next[type])) {
+        if (!qty) delete next[type][size];
+      }
+    }
+
     if (!changed) continue;
     try {
       await setProductReadyStock(product.productId, next);
