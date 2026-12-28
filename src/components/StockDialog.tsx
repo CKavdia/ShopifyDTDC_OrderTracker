@@ -285,7 +285,7 @@ export function StockDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100 max-h-[85vh] overflow-y-auto max-w-2xl">
+      <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100 max-h-[85vh] overflow-y-auto max-w-2xl sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && (
@@ -393,7 +393,7 @@ export function StockDialog({
                             const hint = hintFor(item.handle, type, size);
                             const current = item.stock[type][size] ?? 0;
                             return (
-                              <div key={size} className="flex items-center gap-3">
+                              <div key={size} className="flex items-center gap-3 flex-wrap">
                                 <span className="text-sm text-zinc-300 w-12">{size}</span>
                                 <span className="text-xs text-zinc-500 w-20">
                                   now: {current}
@@ -417,7 +417,7 @@ export function StockDialog({
                             );
                           })}
                           {rows.map(([key, row]) => (
-                              <div key={key} className="flex items-center gap-2">
+                              <div key={key} className="flex items-center gap-2 flex-wrap">
                                 <select
                                   value={row.size}
                                   onChange={(e) =>
@@ -426,7 +426,7 @@ export function StockDialog({
                                       [key]: { ...prev[key], size: e.target.value },
                                     }))
                                   }
-                                  className="h-8 w-24 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
+                                  className="h-8 w-20 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
                                 >
                                   <option value="">size…</option>
                                   {SIZE_OPTIONS.map((s) => (
@@ -443,7 +443,7 @@ export function StockDialog({
                                       [key]: { ...prev[key], qualifier: e.target.value },
                                     }))
                                   }
-                                  className="h-8 w-32 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
+                                  className="h-8 w-32 max-w-full rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
                                 >
                                   <option value="">
                                     {type === "top" ? "no sleeve" : "no pattern"}
