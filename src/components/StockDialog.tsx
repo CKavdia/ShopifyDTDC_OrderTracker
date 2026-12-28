@@ -93,6 +93,12 @@ export function StockDialog({
   const [hints, setHints] = useState<Hint[]>([]);
   const [ledger, setLedger] = useState<StockLedger | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
+  // Manually added size rows (also how a product with no ready metafields
+  // gets its first sizes): key = handle|type|rowId, blank size rows are
+  // dropped on save.
+  const [addedRows, setAddedRows] = useState<
+    Record<string, { size: string; count: string }>
+  >({});
   const [warnings, setWarnings] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
 
@@ -124,6 +130,7 @@ export function StockDialog({
         }
       }
       setCounts(seeded);
+      setAddedRows({});
     } catch {
       setWarnings(["Failed to load stock"]);
       setItems([]);
@@ -148,27 +155,70 @@ export function StockDialog({
     return sizes.sort(sortSizes);
   };
 
-  const buildUpdates = () => {
+  const buildUpdates = (): {
+    updates: Array<{ handle: string; top?: Record<string, number>; bottom?: Record<string, number> }>;
+    errors: string[];
+  } => {
     const updates: Array<{ handle: string; top?: Record<string, number>; bottom?: Record<string, number> }> = [];
+    const errors: string[] = [];
     for (const item of items) {
       if (item.productId == null) continue;
       const top: Record<string, number> = {};
       const bottom: Record<string, number> = {};
       let changed = false;
+
+      const readCount = (type: "top" | "bottom", size: string, raw: string | undefined, label: string): number | null => {
+        if (raw === undefined || raw.trim() === "") return null;
+        const n = parseInt(raw, 10);
+        if (!Number.isInteger(n) || n < 0 || n > 9999) {
+          errors.push(`${item.handle} ${label}: "${raw}" is not a valid count`);
+          return null;
+        }
+        const target = type === "top" ? top : bottom;
+        target[size] = n;
+        if (n !== (item.stock[type][size] ?? 0)) changed = true;
+        return n;
+      };
+
       for (const type of ["top", "bottom"] as const) {
+        const label = type === "top" ? "Top" : "Bottom";
         for (const size of rowsFor(item, type)) {
-          const raw = counts[`${item.handle}|${type}|${size}`];
-          if (raw === undefined || raw.trim() === "") continue;
-          const n = parseInt(raw, 10);
-          if (!Number.isInteger(n) || n < 0 || n > 9999) continue;
+          readCount(type, size, counts[`${item.handle}|${type}|${size}`], `${label} ${size}`);
+        }
+        // Manually added rows: blank size = dropped, filled size + invalid
+        // count = error.
+        for (const [key, row] of Object.entries(addedRows)) {
+          const [rowHandle, rowType] = key.split("|");
+          if (rowHandle !== item.handle || rowType !== type) continue;
+          const size = row.size.trim();
+          if (!size) continue;
+          const n = parseInt(row.count, 10);
+          if (!Number.isInteger(n) || n < 0 || n > 9999) {
+            errors.push(`${item.handle} ${label} ${size || "(new row)"}: "${row.count}" is not a valid count`);
+            continue;
+          }
           const target = type === "top" ? top : bottom;
           target[size] = n;
           if (n !== (item.stock[type][size] ?? 0)) changed = true;
         }
       }
+
       if (changed) updates.push({ handle: item.handle, top, bottom });
     }
-    return updates;
+    return { updates, errors };
+  };
+
+  const addRow = (handle: string, type: "top" | "bottom") => {
+    const key = `${handle}|${type}|${crypto.randomUUID()}`;
+    setAddedRows((prev) => ({ ...prev, [key]: { size: "", count: "" } }));
+  };
+
+  const removeRow = (key: string) => {
+    setAddedRows((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
   const handleConfirm = async () => {
@@ -184,7 +234,11 @@ export function StockDialog({
 
     setConfirming(true);
     try {
-      const updates = buildUpdates();
+      const { updates, errors } = buildUpdates();
+      if (errors.length) {
+        setWarnings(errors);
+        return;
+      }
       if (!updates.length) {
         onDone(null);
         onOpenChange(false);
@@ -281,7 +335,7 @@ export function StockDialog({
 
                 {item.productId == null ? (
                   <p className="text-xs text-zinc-500">Product not found — skipped.</p>
-                ) : !item.hasReady ? (
+                ) : readOnly && !item.hasReady ? (
                   <p className="text-xs text-amber-400 flex items-center gap-1.5">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     No ready-stock metafields on this product — set them in AddProductTool first.
@@ -289,7 +343,33 @@ export function StockDialog({
                 ) : (
                   (["top", "bottom"] as const).map((type) => {
                     const sizes = rowsFor(item, type);
-                    if (!sizes.length) return null;
+                    const rows = Object.entries(addedRows).filter(([key]) =>
+                      key.startsWith(`${item.handle}|${type}|`)
+                    );
+                    if (!sizes.length && !rows.length && !item.hasReady) {
+                      return (
+                        <div key={type} className="mb-3 last:mb-0">
+                          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-1.5">
+                            {type === "top" ? "Top sizes" : "Bottom sizes"}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-zinc-500">
+                              No sizes tracked yet.
+                            </span>
+                            {!readOnly && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 px-2 text-xs text-blue-400 hover:text-blue-300"
+                                onClick={() => addRow(item.handle, type)}
+                              >
+                                + Add size
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
                     return (
                       <div key={type} className="mb-3 last:mb-0">
                         <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-1.5">
@@ -324,6 +404,52 @@ export function StockDialog({
                               </div>
                             );
                           })}
+                          {rows.map(([key, row]) => (
+                              <div key={key} className="flex items-center gap-2">
+                                <Input
+                                  value={row.size}
+                                  onChange={(e) =>
+                                    setAddedRows((prev) => ({
+                                      ...prev,
+                                      [key]: { ...prev[key], size: e.target.value },
+                                    }))
+                                  }
+                                  placeholder="size (e.g. M)"
+                                  className="h-8 w-28 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
+                                />
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={row.count}
+                                  onChange={(e) =>
+                                    setAddedRows((prev) => ({
+                                      ...prev,
+                                      [key]: { ...prev[key], count: e.target.value },
+                                    }))
+                                  }
+                                  placeholder="qty"
+                                  className="h-8 w-20 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
+                                />
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-1.5 text-zinc-500 hover:text-zinc-300"
+                                  onClick={() => removeRow(key)}
+                                >
+                                  ✕
+                                </Button>
+                              </div>
+                            ))}
+                          {!readOnly && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-xs text-blue-400 hover:text-blue-300 self-start"
+                              onClick={() => addRow(item.handle, type)}
+                            >
+                              + Add size
+                            </Button>
+                          )}
                         </div>
                       </div>
                     );
