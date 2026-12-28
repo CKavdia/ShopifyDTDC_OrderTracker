@@ -50,6 +50,8 @@ interface StockDialogProps {
   orderId?: string;
   // Whether the ledger write records the booking or marks a restore.
   stockMode?: "book" | "restore";
+  // View-only: no save button, no writes — just current counts.
+  readOnly?: boolean;
   // Standalone handles (influencer Add Product) when there is no order.
   handles?: string[];
   confirmLabel: string;
@@ -79,6 +81,7 @@ export function StockDialog({
   description,
   orderId,
   stockMode,
+  readOnly,
   handles,
   confirmLabel,
   beforeStock,
@@ -347,17 +350,19 @@ export function StockDialog({
             disabled={confirming}
             onClick={() => onOpenChange(false)}
           >
-            Cancel
+            {readOnly ? "Close" : "Cancel"}
           </Button>
-          <Button
-            size="sm"
-            className="bg-blue-600 hover:bg-blue-700 text-white"
-            disabled={loading || confirming}
-            onClick={handleConfirm}
-          >
-            {confirming && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-            {confirmLabel}
-          </Button>
+          {!readOnly && (
+            <Button
+              size="sm"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+              disabled={loading || confirming}
+              onClick={handleConfirm}
+            >
+              {confirming && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+              {confirmLabel}
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>

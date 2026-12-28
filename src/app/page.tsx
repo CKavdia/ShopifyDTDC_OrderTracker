@@ -920,6 +920,7 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [stockDialog, setStockDialog] = useState<{
     orderId: string;
     mode: "book" | "restore";
+    readOnly?: boolean;
     beforeStock?: () => Promise<{ ok: boolean; error?: string }>;
     onDone?: (result: StockUpdatesResult | null) => void;
   } | null>(null);
@@ -1816,13 +1817,31 @@ Thank you! ${E.heart}
                         </div>
                         {/* Order items with size — for order-confirmation calls */}
                         <div className="mb-4 rounded-lg bg-zinc-800/40 border border-zinc-700/50 px-4 py-3">
-                          <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
-                            <ShoppingCart className="h-3.5 w-3.5" />
-                            Order Items
-                            <span className="text-zinc-600 normal-case tracking-normal">
-                              (confirm size with customer before shipping)
-                            </span>
-                          </p>
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                              Order Items
+                              <span className="text-zinc-600 normal-case tracking-normal">
+                                (confirm size with customer before shipping)
+                              </span>
+                            </p>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 text-xs border-zinc-600/60 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-700/40"
+                              disabled={actionLoading === `stock-${order.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setStockDialog({
+                                  orderId: order.id,
+                                  mode: "book",
+                                  readOnly: true,
+                                });
+                              }}
+                            >
+                              Check Existing Stock
+                            </Button>
+                          </div>
                           {cachedLineItems[order.id] === undefined ? (
                             <p className="text-xs text-zinc-500">Loading items…</p>
                           ) : cachedLineItems[order.id].length === 0 ? (
@@ -2940,17 +2959,22 @@ Thank you! ${E.heart}
             if (!open) setStockDialog(null);
           }}
           title={
-            stockDialog.mode === "restore"
-              ? "Restore Stock (RTO Received)"
-              : "Ready Stock"
+            stockDialog.readOnly
+              ? "Existing Stock"
+              : stockDialog.mode === "restore"
+                ? "Restore Stock (RTO Received)"
+                : "Ready Stock"
           }
           description={
-            stockDialog.mode === "restore"
-              ? "Booking-time changes are shown above. Type the counts you want now — blank = unchanged, nothing is auto-added."
-              : "Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
+            stockDialog.readOnly
+              ? "Current ready-stock counts per size, live from Shopify metafields."
+              : stockDialog.mode === "restore"
+                ? "Booking-time changes are shown above. Type the counts you want now — blank = unchanged, nothing is auto-added."
+                : "Existing ready stock per size. Type the new counts yourself — blank = unchanged, nothing is auto-deducted."
           }
           orderId={stockDialog.orderId}
           stockMode={stockDialog.mode}
+          readOnly={stockDialog.readOnly}
           confirmLabel={
             stockDialog.mode === "restore"
               ? "Save Stock & Mark RTO Received"
