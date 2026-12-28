@@ -62,7 +62,14 @@ interface StockDialogProps {
   onDone: (result: StockUpdatesResult | null) => void;
 }
 
-const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL", "5XL", "6XL"];
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL", "4XL", "5XL", "6XL", "7XL"];
+
+// Fixed option lists for the added-size dropdowns (taken from the farshi
+// salwar set PDP). Sleeve qualifies top-size rows, pattern qualifies
+// bottom-size rows; blank qualifier = plain size key ("M" vs "M | Sleeveless").
+const SIZE_OPTIONS = ["XXS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "6XL", "7XL"];
+const SLEEVE_OPTIONS = ["As Per Image", "Sleeveless", "3/4th", "Half", "Full", "Bell", "Puff"];
+const PATTERN_OPTIONS = ["As Per Image", "Palazzo", "Flare", "Balloon", "Farshi", "Straight"];
 
 function sizeRank(size: string): number {
   const idx = SIZE_ORDER.indexOf(size.toUpperCase());
@@ -95,9 +102,10 @@ export function StockDialog({
   const [counts, setCounts] = useState<Record<string, string>>({});
   // Manually added size rows (also how a product with no ready metafields
   // gets its first sizes): key = handle|type|rowId, blank size rows are
-  // dropped on save.
+  // dropped on save. `qualifier` holds the sleeve (tops) / pattern (bottoms)
+  // pick, appended to the map key as "SIZE | qualifier".
   const [addedRows, setAddedRows] = useState<
-    Record<string, { size: string; count: string }>
+    Record<string, { size: string; qualifier: string; count: string }>
   >({});
   const [warnings, setWarnings] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -186,20 +194,21 @@ export function StockDialog({
           readCount(type, size, counts[`${item.handle}|${type}|${size}`], `${label} ${size}`);
         }
         // Manually added rows: blank size = dropped, filled size + invalid
-        // count = error.
+        // count = error. Qualifier (sleeve/pattern) joins the key.
         for (const [key, row] of Object.entries(addedRows)) {
           const [rowHandle, rowType] = key.split("|");
           if (rowHandle !== item.handle || rowType !== type) continue;
           const size = row.size.trim();
           if (!size) continue;
+          const mapKey = row.qualifier.trim() ? `${size} | ${row.qualifier.trim()}` : size;
           const n = parseInt(row.count, 10);
           if (!Number.isInteger(n) || n < 0 || n > 9999) {
-            errors.push(`${item.handle} ${label} ${size || "(new row)"}: "${row.count}" is not a valid count`);
+            errors.push(`${item.handle} ${label} ${mapKey || "(new row)"}: "${row.count}" is not a valid count`);
             continue;
           }
           const target = type === "top" ? top : bottom;
-          target[size] = n;
-          if (n !== (item.stock[type][size] ?? 0)) changed = true;
+          target[mapKey] = n;
+          if (n !== (item.stock[type][mapKey] ?? 0)) changed = true;
         }
       }
 
@@ -210,7 +219,10 @@ export function StockDialog({
 
   const addRow = (handle: string, type: "top" | "bottom") => {
     const key = `${handle}|${type}|${crypto.randomUUID()}`;
-    setAddedRows((prev) => ({ ...prev, [key]: { size: "", count: "" } }));
+    setAddedRows((prev) => ({
+      ...prev,
+      [key]: { size: "", qualifier: "", count: "" },
+    }));
   };
 
   const removeRow = (key: string) => {
@@ -406,7 +418,7 @@ export function StockDialog({
                           })}
                           {rows.map(([key, row]) => (
                               <div key={key} className="flex items-center gap-2">
-                                <Input
+                                <select
                                   value={row.size}
                                   onChange={(e) =>
                                     setAddedRows((prev) => ({
@@ -414,9 +426,34 @@ export function StockDialog({
                                       [key]: { ...prev[key], size: e.target.value },
                                     }))
                                   }
-                                  placeholder="size (e.g. M)"
-                                  className="h-8 w-28 bg-zinc-800/60 border-zinc-600/60 text-zinc-200"
-                                />
+                                  className="h-8 w-24 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
+                                >
+                                  <option value="">size…</option>
+                                  {SIZE_OPTIONS.map((s) => (
+                                    <option key={s} value={s}>
+                                      {s}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={row.qualifier}
+                                  onChange={(e) =>
+                                    setAddedRows((prev) => ({
+                                      ...prev,
+                                      [key]: { ...prev[key], qualifier: e.target.value },
+                                    }))
+                                  }
+                                  className="h-8 w-32 rounded-md bg-zinc-800/60 border border-zinc-600/60 text-zinc-200 text-sm px-2"
+                                >
+                                  <option value="">
+                                    {type === "top" ? "no sleeve" : "no pattern"}
+                                  </option>
+                                  {(type === "top" ? SLEEVE_OPTIONS : PATTERN_OPTIONS).map((o) => (
+                                    <option key={o} value={o}>
+                                      {o}
+                                    </option>
+                                  ))}
+                                </select>
                                 <Input
                                   type="number"
                                   min={0}
