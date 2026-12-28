@@ -60,6 +60,7 @@ import {
   Download,
   ShoppingCart,
   FileText,
+  Boxes,
 } from "lucide-react";
 import {
   Dialog,
@@ -68,6 +69,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InfluencerSection } from "@/components/InfluencerSection";
+import { WholesaleSection } from "@/components/WholesaleSection";
 import { AbandonedCheckoutsSection } from "@/components/AbandonedCheckoutsSection";
 import { InvoicesSection } from "@/components/InvoicesSection";
 import { DTDCExportDialog } from "@/components/DTDCExportDialog";
@@ -90,7 +92,7 @@ const SHOPIFY_STORE_URL = process.env.NEXT_PUBLIC_SHOPIFY_STORE_URL || "";
 const STOREFRONT_URL = process.env.NEXT_PUBLIC_STOREFRONT_URL || "urbannaari.co.in";
 const DEFAULT_DELAYED_THRESHOLD_DAYS = 7;
 
-type Tab = "orders" | "influencer" | "abandoned" | "analytics" | "invoices";
+type Tab = "orders" | "wholesale" | "influencer" | "abandoned" | "analytics" | "invoices";
 
 // --- UTILITY FUNCTIONS ---
 function normalizeWhatsAppPhone(raw: string): string {
@@ -298,6 +300,11 @@ function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       id: "orders",
       label: "Orders",
       icon: <Package className="h-5 w-5" />,
+    },
+    {
+      id: "wholesale",
+      label: "Wholesale",
+      icon: <Boxes className="h-5 w-5" />,
     },
     {
       id: "influencer",
@@ -3837,6 +3844,7 @@ export default function DashboardCommandCenter() {
 
           {/* Influencer tab */}
           {activeTab === "influencer" && <InfluencerSection />}
+          {activeTab === "wholesale" && <WholesaleSection />}
 
           {/* Abandoned checkouts tab */}
           {activeTab === "abandoned" && <AbandonedCheckoutsSection />}

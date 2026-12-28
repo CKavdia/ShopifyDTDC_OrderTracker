@@ -26,6 +26,22 @@ export function isCodFeeTitle(title: string | null | undefined): boolean {
   return !!title && COD_FEE_RE.test(title);
 }
 
+// GST rate for the shipping / COD fee line: 5% when the goods billed at the
+// low slab outweigh (by taxable value) the goods billed at the high slab,
+// else the high rate. Goods lines only — the fee line is appended after this
+// comparison in both buildInvoiceModel and buildManualInvoiceModel.
+export function shippingGstRateForGoods(
+  goods: Array<Pick<InvoiceLine, "rate" | "taxableValue">>
+): Decimal {
+  const sumAt = (rate: number) =>
+    goods
+      .filter((l) => l.rate.toNumber() === rate)
+      .reduce((s, l) => s.plus(l.taxableValue), new Decimal(0));
+  return sumAt(DEFAULT_GST.lowRate).greaterThan(sumAt(DEFAULT_GST.highRate))
+    ? new Decimal(DEFAULT_GST.lowRate)
+    : new Decimal(DEFAULT_GST.highRate);
+}
+
 // --- Conditional-offer revocation on returns ------------------------------
 
 // True when a CLOSED return leaves the order short of a conditional offer's
@@ -150,8 +166,10 @@ export function buildInvoiceModel(
     }
   }
 
-  // Shipping / COD fee as a GST-inclusive taxable line (flat SHIPPING_GST_RATE),
-  // so it carries its own tax rather than being swept into round-off.
+  // Shipping / COD fee as a GST-inclusive taxable line. Its GST rate follows
+  // the goods mix (slab comparison on taxable value — see
+  // shippingGstRateForGoods), so it carries its own tax rather than being
+  // swept into round-off.
   const shipping = money(amt(order.totalShippingPriceSet));
   // The store models the COD fee as a shipping line whose title says so (e.g.
   // "COD Fee"). Note the limitation: with the single shippingLine the query
@@ -163,7 +181,7 @@ export function buildInvoiceModel(
       computeFlatLine(
         order.shippingTitle || "Shipping",
         shipping,
-        new Decimal(SHIPPING_GST_RATE),
+        shippingGstRateForGoods(lines),
         intraState
       )
     );
@@ -467,7 +485,7 @@ function forcePrice(
 // A flat GST-inclusive charge (e.g. shipping / COD fee) as a taxable line.
 // Heads are authoritative and the taxable value is derived from them, exactly
 // like computeLine, so the line reconciles: taxable + heads = amountInclTax.
-function computeFlatLine(
+export function computeFlatLine(
   title: string,
   amountInclTax: Decimal,
   rate: Decimal,

@@ -1,6 +1,11 @@
 // Server-only: turn a Shopify order id into a numbered invoice PDF.
 // Shared by the per-order route, the re-download route, and the range export.
-import { getOrderForInvoice } from "../shopify";
+import { getOrderForInvoice, getCreditNoteEvents } from "../shopify";
+import {
+  buildCreditNotes,
+  dedupeCreditNoteEvents,
+  type CreditNoteBuild,
+} from "./creditnote";
 import { data } from "../data";
 import {
   buildInvoiceModel,
@@ -12,7 +17,7 @@ import type { InvoiceLineSnapshot } from "../data/types";
 
 // Freeze the model's lines as the ledger snapshot — the issued invoice's
 // figures become the source of truth for GSTR-1 and exports.
-function snapshotFromModel(model: InvoiceModel): InvoiceLineSnapshot[] {
+export function snapshotFromModel(model: InvoiceModel): InvoiceLineSnapshot[] {
   const line = (l: InvoiceLine): InvoiceLineSnapshot => ({
     hsn: l.hsn,
     title: l.title,
@@ -38,9 +43,12 @@ export async function prepareInvoiceItem(
     orderNumber?: string;
     customerName?: string;
     hideCodFee?: boolean;
+    asIssued?: boolean;
   } = {}
 ): Promise<{ model: InvoiceModel; meta: InvoiceMeta; invoiceNo: string; reused: boolean }> {
-  const invoiceOrder = await getOrderForInvoice(shopifyOrderId);
+  const invoiceOrder = await getOrderForInvoice(shopifyOrderId, {
+    asIssued: opts.asIssued,
+  });
   // A per-order price override (set on the ledger row) forces the unit price
   // and GST rate for this order on every build — regeneration, export, GSTR-1
   // and bookkeeping notes all reproduce the same figures.
@@ -72,6 +80,24 @@ export async function prepareInvoiceItem(
   });
 
   return { model, meta: { invoiceNo, invoiceDate }, invoiceNo, reused };
+}
+
+// Rebuild every credit-note-worthy event (closed returns + refunds) for one
+// order from its as-issued invoice model. No ledger writes — the caller
+// filters by date range and existing CN rows, then mints and renders.
+export async function buildOrderCreditNotes(
+  shopifyOrderId: string,
+  opts: { hideCodFee?: boolean; invoicedLines?: InvoiceLineSnapshot[] } = {}
+): Promise<CreditNoteBuild[]> {
+  const invoiceOrder = await getOrderForInvoice(shopifyOrderId, {
+    asIssued: true,
+  });
+  const original = buildInvoiceModel(invoiceOrder, {
+    hideCodFee: opts.hideCodFee,
+  });
+  const raw = await getCreditNoteEvents(shopifyOrderId);
+  const events = dedupeCreditNoteEvents(raw);
+  return buildCreditNotes(original, events, opts.invoicedLines);
 }
 
 export async function generateInvoicePdf(

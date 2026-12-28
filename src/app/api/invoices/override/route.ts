@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import Decimal from "decimal.js";
 import { getOrderForInvoice } from "@/lib/shopify";
 import { buildInvoiceModel } from "@/lib/invoice/calc";
 import { data } from "@/lib/data";
@@ -25,6 +26,12 @@ export async function GET(request: NextRequest) {
     const hideCodFee = await data.getInvoiceHideCodFee();
     const model = buildInvoiceModel(inv, { hideCodFee, priceOverride });
     const goods = model.lines.filter((l) => l.unit === "PCS");
+    // The COD/shipping fee stays a flat tax-inclusive line on the invoice no
+    // matter what the override does to the goods — the preview must count it
+    // or it reads as a store-credit advance that will never exist.
+    const shippingFee = model.lines
+      .filter((l) => l.unit !== "PCS")
+      .reduce((acc, l) => acc.plus(l.lineTotal), new Decimal(0));
 
     return NextResponse.json({
       invoiceNo: null, // caller already knows it from the ledger row
@@ -37,6 +44,7 @@ export async function GET(request: NextRequest) {
         qty: l.qty.toNumber(),
         unitPrice: l.unitPricePreTax.toNumber(),
       })),
+      shippingFee: shippingFee.toNumber(),
       currentTotal: model.totals.grandTotal.toNumber(),
       collected: Number(
         inv.collectedTotalPriceSet?.shopMoney?.amount ??

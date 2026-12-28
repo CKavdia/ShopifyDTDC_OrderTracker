@@ -17,6 +17,7 @@ import {
   type ManualParty,
 } from "@/lib/invoice/manual";
 import { HOME_STATE_CODE, SHIPPING_GST_RATE } from "@/lib/invoice/config";
+import { shippingGstRateForGoods } from "@/lib/invoice/calc";
 
 const DRAFT_KEY = "manualInvoiceDraft";
 
@@ -250,6 +251,13 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
       return null;
     }
   }, [input]);
+  // Shipping GST is not user-chosen: it follows the goods mix by the same
+  // slab-comparison rule the Shopify-order invoices use (see
+  // shippingGstRateForGoods), so display the rate the model will bill.
+  const shippingGstRate = useMemo(() => {
+    const goods = (model?.lines ?? []).filter((l) => l.unit !== "");
+    return shippingGstRateForGoods(goods).toNumber();
+  }, [model]);
 
   const patch = useCallback((p: Partial<Draft>) => {
     setDraft((prev) => ({ ...prev, ...p }));
@@ -600,21 +608,9 @@ export function ManualInvoicePanel({ visible, onClose }: ManualInvoicePanelProps
             />
           </Field>
           <Field label="Shipping GST %">
-            <select
-              className={`${SELECT_CLASS} w-24`}
-              value={draft.shipping.gstRate}
-              onChange={(e) =>
-                patch({
-                  shipping: { ...draft.shipping, gstRate: Number(e.target.value) },
-                })
-              }
-            >
-              {GST_RATES.map((r) => (
-                <option key={r} value={r}>
-                  {r}%
-                </option>
-              ))}
-            </select>
+            <div className="h-9 flex items-center px-2 rounded-md bg-zinc-900/60 border border-zinc-700/60 text-sm text-zinc-400 w-24">
+              {shippingGstRate}%
+            </div>
           </Field>
         </div>
       </div>
