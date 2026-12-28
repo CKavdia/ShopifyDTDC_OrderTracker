@@ -1851,6 +1851,12 @@ Thank you! ${E.heart}
                                 setStockDialog({
                                   orderId: order.id,
                                   mode: "update",
+                                  onDone: (result) => {
+                                    if (result?.warnings.length)
+                                      alert(
+                                        `Stock partially saved:\n${result.warnings.join("\n")}`
+                                      );
+                                  },
                                 });
                               }}
                             >

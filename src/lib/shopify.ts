@@ -1281,7 +1281,7 @@ export async function setProductReadyStock(
     if (id) {
       await shopifyFetch(`/metafields/${id}.json`, {
         method: "PUT",
-        body: { metafield: payload },
+        body: { metafield: { type: "json", ...payload } },
       });
     } else {
       await shopifyFetch(`/products/${productId}/metafields.json`, {
