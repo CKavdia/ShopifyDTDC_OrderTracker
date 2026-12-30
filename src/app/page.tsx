@@ -922,6 +922,9 @@ function OrderTableDark({ orders, onOrderUpdated, delayThresholdDays, shippingCo
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [timelineOpen, setTimelineOpen] = useState<Set<string>>(new Set());
   const [cancelDialogOrder, setCancelDialogOrder] = useState<string | null>(null);
+  // Confirm popup for "Cancel" picked in the RTO Confirmation dropdown — the
+  // confirmation cancels the order on Shopify and that cannot be undone.
+  const [rtoCancelDialogOrder, setRtoCancelDialogOrder] = useState<string | null>(null);
   // Ready-stock popup, opened by booking (book) and RTO Received (restore).
   // beforeStock runs the booking/status change first; the stock write follows.
   const [stockDialog, setStockDialog] = useState<{
@@ -2118,7 +2121,9 @@ Thank you! ${E.heart}
                             <Select
                               value={order.rtoConfirmationStatus || "_none"}
                               onValueChange={(val) => {
-                                if (val !== "_none") {
+                                if (val === "Cancel") {
+                                  setRtoCancelDialogOrder(order.id);
+                                } else if (val !== "_none") {
                                   handleRtoConfirmation(order.id, val as "Reachable" | "Cancel" | "No Reply");
                                 }
                               }}
@@ -3082,6 +3087,55 @@ Thank you! ${E.heart}
                   <X className="h-3.5 w-3.5 mr-1.5" />
                 )}
                 Confirm Cancel
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* RTO Confirmation → Cancel Shopify Order Confirm Dialog */}
+      <Dialog
+        open={!!rtoCancelDialogOrder}
+        onOpenChange={(open) => {
+          if (!open) setRtoCancelDialogOrder(null);
+        }}
+      >
+        <DialogContent className="bg-zinc-900 border-zinc-700 text-zinc-100">
+          <DialogHeader>
+            <DialogTitle className="text-red-400">Cancel order on Shopify?</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">
+              Selecting Cancel as the RTO confirmation will also cancel this order on
+              Shopify. Cancellation on Shopify is permanent and cannot be undone. Are
+              you sure you want to continue?
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-zinc-600/60 text-zinc-300 hover:bg-zinc-800 bg-transparent"
+                onClick={() => setRtoCancelDialogOrder(null)}
+              >
+                No, go back
+              </Button>
+              <Button
+                size="sm"
+                className="bg-red-600 hover:bg-red-700 text-white"
+                disabled={actionLoading === `rto-confirm-${rtoCancelDialogOrder}`}
+                onClick={() => {
+                  if (rtoCancelDialogOrder) {
+                    handleRtoConfirmation(rtoCancelDialogOrder, "Cancel");
+                    setRtoCancelDialogOrder(null);
+                  }
+                }}
+              >
+                {actionLoading === `rto-confirm-${rtoCancelDialogOrder}` ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <X className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                Yes, cancel on Shopify
               </Button>
             </div>
           </div>
