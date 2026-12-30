@@ -53,10 +53,24 @@ export async function prepareInvoiceItem(
   // and GST rate for this order on every build — regeneration, export, GSTR-1
   // and bookkeeping notes all reproduce the same figures.
   const priceOverride = await data.getInvoicePriceOverride(shopifyOrderId);
-  const model = buildInvoiceModel(invoiceOrder, {
+  let model = buildInvoiceModel(invoiceOrder, {
     hideCodFee: opts.hideCodFee,
     priceOverride,
   });
+  // A closed return that takes EVERY goods line off the live order leaves the
+  // live render a stub — at best the COD fee line, and with hide-COD on, a
+  // blank ₹0 invoice. An invoice already issued to the customer must keep
+  // standing as issued: the goods were billed at sale time and the credit
+  // note carries the reversal. Rebuild from the as-issued reconstruction
+  // whenever it still shows goods the live order no longer has.
+  if (!opts.asIssued && model.lines.every((l) => !l.unit)) {
+    const issued = await getOrderForInvoice(shopifyOrderId, { asIssued: true });
+    const issuedModel = buildInvoiceModel(issued, {
+      hideCodFee: opts.hideCodFee,
+      priceOverride,
+    });
+    if (issuedModel.lines.some((l) => !!l.unit)) model = issuedModel;
+  }
   const t = model.totals;
 
   const invoiceDate = opts.invoiceDate ?? new Date();
