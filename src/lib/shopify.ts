@@ -1177,7 +1177,11 @@ export async function markShopifyOrderPaid(shopifyOrderId: string): Promise<void
   }
 }
 
-export async function cancelShopifyOrder(shopifyOrderId: string, reason?: string): Promise<void> {
+export async function cancelShopifyOrder(
+  shopifyOrderId: string,
+  reason?: string,
+  opts: { email?: boolean } = {}
+): Promise<void> {
   // Add cancellation reason as order note before cancelling
   if (reason) {
     await shopifyFetch(`/orders/${shopifyOrderId}.json`, {
@@ -1185,9 +1189,11 @@ export async function cancelShopifyOrder(shopifyOrderId: string, reason?: string
       body: { order: { id: Number(shopifyOrderId), note: `Cancellation reason: ${reason}` } },
     });
   }
+  // email defaults true (customer gets the cancellation notice); RTO-confirm
+  // cancels pass email:false so the customer is not emailed.
   await shopifyFetch(`/orders/${shopifyOrderId}/cancel.json`, {
     method: "POST",
-    body: { reason: "other", email: true },
+    body: { reason: "other", email: opts.email !== false },
   });
 }
 

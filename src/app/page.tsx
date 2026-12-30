@@ -1576,9 +1576,17 @@ Thank you! ${E.heart}
         body: JSON.stringify({ status }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data.warning) alert(data.warning);
         onOrderUpdated?.();
       } else {
-        alert("Failed to update RTO confirmation status");
+        const text = await res.text();
+        let errorMsg = "Failed to update RTO confirmation status";
+        try {
+          const json = JSON.parse(text);
+          if (json.error) errorMsg = json.error;
+        } catch {}
+        alert(errorMsg);
       }
     } catch {
       alert("Failed to update RTO confirmation status");

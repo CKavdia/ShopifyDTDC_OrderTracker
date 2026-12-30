@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { data } from "@/lib/data";
+import { cancelShopifyOrder } from "@/lib/shopify";
 
 const NOTION_ID_REGEX = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
@@ -53,7 +54,45 @@ export async function PATCH(
     }
 
     await data.updateRtoConfirmation(id, status);
-    return NextResponse.json({ success: true });
+
+    // "Cancel" confirmation means the customer declined the delivery — cancel
+    // the order on Shopify too, then record the cancellation in Notion so the
+    // Delivery Status leaves "RTO" (the Shopify sync only reconciles Unfulfilled
+    // orders, so RTO orders must be updated here directly).
+    let warning: string | undefined;
+    if (status === "Cancel") {
+      const order = await data.getOrderById(id);
+      const shopifyOrderId = order?.shopifyOrderId;
+      if (shopifyOrderId) {
+        try {
+          await cancelShopifyOrder(shopifyOrderId, "RTO confirmation: customer requested cancel", { email: false });
+        } catch (shopifyError) {
+          const msg =
+            shopifyError instanceof Error ? shopifyError.message : "Unknown error";
+          // 404 = order already cancelled or doesn't exist on Shopify — nothing to do
+          if (!msg.includes("(404)")) {
+            console.error("Shopify cancellation failed during RTO confirm:", shopifyError);
+            return NextResponse.json(
+              {
+                success: false,
+                error: `RTO confirmation saved, but Shopify cancellation failed: ${msg}`,
+              },
+              { status: 502 }
+            );
+          }
+        }
+        try {
+          await data.cancelOrder(id, "Cancelled via RTO confirmation");
+        } catch (notionErr) {
+          console.error("Shopify cancelled but Notion cancellation update failed:", notionErr);
+          warning = "Cancelled on Shopify but Notion status update failed. Trigger a sync to reconcile.";
+        }
+      } else {
+        warning = "Order has no Shopify Order ID — cancelled in Notion only.";
+      }
+    }
+
+    return NextResponse.json({ success: true, ...(warning ? { warning } : {}) });
   } catch (error) {
     console.error("Update RTO confirmation error:", error);
     return NextResponse.json(
