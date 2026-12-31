@@ -605,6 +605,7 @@ export interface ShopifyOrder {
     quantity: number;
   }>;
   cancelled_at: string | null;
+  tags?: string; // comma-separated tag list on the order
   fulfillments: Array<{
     id: number;
     status: string;
@@ -934,11 +935,16 @@ export async function pushTrackingCorrection(
 // status, which is what drives the "Delivery status" column in the Shopify
 // orders list and the customer's order status page.
 
-export type ShipmentStatus = "OUT_FOR_DELIVERY" | "DELIVERED";
+export type ShipmentStatus =
+  | "ATTEMPTED_DELIVERY"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED";
 
-// Only these two internal statuses are mirrored to Shopify. RTO/return states
-// are deliberately left alone — Shopify has no matching concept and a wrong
-// event is visible to the customer.
+// Only these statuses are mirrored from the DTDC sync. RTO/return states are
+// deliberately left alone there — Shopify has no matching concept and a wrong
+// event is visible to the customer. The one RTO-flavoured exception is
+// ATTEMPTED_DELIVERY, which the RTO confirmation flow posts explicitly
+// (delivery was attempted and did not complete).
 export function toShopifyShipmentStatus(
   deliveryStatus: DeliveryStatus
 ): ShipmentStatus | null {
@@ -1044,7 +1050,14 @@ export async function pushShopifyShipmentStatus(
       : undefined) || candidates[candidates.length - 1];
 
   const currentRank = SHIPMENT_RANK[targetFulfillment.displayStatus || ""] || 0;
-  if (SHIPMENT_RANK[target] <= currentRank) {
+  // ATTEMPTED_DELIVERY sits outside the forward-only rank scale — a delivery
+  // that ends in RTO is never "ahead" of out-for-delivery. Guard it separately:
+  // post unless the display status already shows it.
+  if (target === "ATTEMPTED_DELIVERY") {
+    if (targetFulfillment.displayStatus === "ATTEMPTED_DELIVERY") {
+      return { pushed: false, reason: "already at ATTEMPTED_DELIVERY" };
+    }
+  } else if (SHIPMENT_RANK[target] <= currentRank) {
     return {
       pushed: false,
       reason: `already at ${targetFulfillment.displayStatus}`,
@@ -1194,6 +1207,31 @@ export async function cancelShopifyOrder(
   await shopifyFetch(`/orders/${shopifyOrderId}/cancel.json`, {
     method: "POST",
     body: { reason: "other", email: opts.email !== false },
+  });
+}
+
+// Add tags to a Shopify order. The REST order update replaces the whole tag
+// list, so fetch the current tags first and append only the ones missing —
+// never removes anything already there.
+export async function addShopifyOrderTags(
+  shopifyOrderId: string,
+  tags: string[]
+): Promise<void> {
+  const current = await getShopifyOrder(shopifyOrderId);
+  const existing = (current.tags || "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  const merged = [...existing];
+  for (const tag of tags) {
+    if (!existing.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+      merged.push(tag);
+    }
+  }
+  if (merged.length === existing.length) return;
+  await shopifyFetch(`/orders/${shopifyOrderId}.json`, {
+    method: "PUT",
+    body: { order: { id: Number(shopifyOrderId), tags: merged.join(", ") } },
   });
 }
 

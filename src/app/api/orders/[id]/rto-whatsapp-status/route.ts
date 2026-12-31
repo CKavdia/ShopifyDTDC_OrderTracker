@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { data } from "@/lib/data";
-import { cancelShopifyOrder } from "@/lib/shopify";
+import {
+  addShopifyOrderTags,
+  cancelShopifyOrder,
+  pushShopifyShipmentStatus,
+} from "@/lib/shopify";
 
 const NOTION_ID_REGEX = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
@@ -59,11 +63,29 @@ export async function PATCH(
     // the order on Shopify too, then record the cancellation in Notion so the
     // Delivery Status leaves "RTO" (the Shopify sync only reconciles Unfulfilled
     // orders, so RTO orders must be updated here directly).
-    let warning: string | undefined;
-    if (status === "Cancel") {
-      const order = await data.getOrderById(id);
-      const shopifyOrderId = order?.shopifyOrderId;
-      if (shopifyOrderId) {
+    const warnings: string[] = [];
+    const order = await data.getOrderById(id);
+    const shopifyOrderId = order?.shopifyOrderId;
+    if (shopifyOrderId) {
+      // Tag the order on Shopify so anyone there can see it reached RTO,
+      // whatever the confirmation turned out to be.
+      try {
+        await addShopifyOrderTags(shopifyOrderId, ["RTO"]);
+      } catch (tagError) {
+        console.error("Shopify tagging failed during RTO confirm:", tagError);
+        warnings.push("RTO confirmation saved, but adding the RTO tag on Shopify failed.");
+      }
+      // Every confirmation flavour (Reachable / Cancel / No Reply) means the
+      // delivery was attempted and did not complete — reflect that on the
+      // Shopify delivery status so a stale "Out for delivery" badge doesn't
+      // keep implying the parcel is still moving toward the customer.
+      try {
+        await pushShopifyShipmentStatus(shopifyOrderId, "ATTEMPTED_DELIVERY");
+      } catch (statusError) {
+        console.error("Shipment status push failed during RTO confirm:", statusError);
+        warnings.push("RTO confirmation saved, but updating the delivery status on Shopify failed.");
+      }
+      if (status === "Cancel") {
         try {
           await cancelShopifyOrder(shopifyOrderId, "RTO confirmation: customer requested cancel", { email: false });
         } catch (shopifyError) {
@@ -85,14 +107,14 @@ export async function PATCH(
           await data.cancelOrder(id, "Cancelled via RTO confirmation");
         } catch (notionErr) {
           console.error("Shopify cancelled but Notion cancellation update failed:", notionErr);
-          warning = "Cancelled on Shopify but Notion status update failed. Trigger a sync to reconcile.";
+          warnings.push("Cancelled on Shopify but Notion status update failed. Trigger a sync to reconcile.");
         }
-      } else {
-        warning = "Order has no Shopify Order ID — cancelled in Notion only.";
       }
+    } else if (status === "Cancel") {
+      warnings.push("Order has no Shopify Order ID — cancelled in Notion only.");
     }
 
-    return NextResponse.json({ success: true, ...(warning ? { warning } : {}) });
+    return NextResponse.json({ success: true, ...(warnings.length ? { warning: warnings.join(" ") } : {}) });
   } catch (error) {
     console.error("Update RTO confirmation error:", error);
     return NextResponse.json(
