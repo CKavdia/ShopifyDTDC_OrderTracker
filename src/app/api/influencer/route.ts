@@ -20,7 +20,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { trackingNumber, label, phoneNumber, instagramHandle, isJaipurInfluencer } = body;
+    const { trackingNumber, label, phoneNumber, instagramHandle, isJaipurInfluencer, courierPartner, collabCharge } = body;
 
     if (!phoneNumber) {
       return NextResponse.json(
@@ -35,6 +35,8 @@ export async function POST(request: NextRequest) {
       phoneNumber,
       instagramHandle,
       isJaipurInfluencer,
+      courierPartner,
+      collabCharge: typeof collabCharge === "number" && collabCharge > 0 ? collabCharge : undefined,
     });
 
     return NextResponse.json({ success: true, shipment });

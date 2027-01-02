@@ -51,6 +51,7 @@ let reviewEmailPropertyCreated = false;
 let weightPropertyCreated = false;
 let shippingChargePaidPropertyCreated = false;
 let influencerShippingChargePaidPropertyCreated = false;
+let influencerCollabChargePropertyCreated = false;
 let cancelReasonPropertyCreated = false;
 let whatsappPropertyCreated = false;
 let dtdcFieldsPropertyCreated = false;
@@ -613,6 +614,7 @@ async function ensureInfluencerDbProperties(databaseId: string) {
           "Instagram Handle": { rich_text: {} },
           "Jaipur Influencer": { checkbox: {} },
           "Products": { rich_text: {} },
+          "Collab Charge": { number: { format: "rupee" } },
           "Courier Partner": {
             select: {
               options: [
@@ -703,6 +705,7 @@ function parseInfluencerShipment(page: Record<string, unknown>): InfluencerShipm
     instagramHandle: getText(props["Instagram Handle"]),
     isJaipurInfluencer: getCheckbox(props["Jaipur Influencer"]),
     shippingChargePaid: getCheckbox(props["Shipping Charge Paid"]),
+    collabCharge: (props["Collab Charge"] as { number?: number | null } | undefined)?.number ?? 0,
   };
 }
 
@@ -1697,6 +1700,8 @@ export const notionProvider: DataProvider = {
     phoneNumber: string;
     instagramHandle?: string;
     isJaipurInfluencer?: boolean;
+    courierPartner?: string;
+    collabCharge?: number;
   }): Promise<InfluencerShipment> {
     const databaseId = await getInfluencerDatabaseId();
     const now = new Date().toISOString().split("T")[0];
@@ -1712,7 +1717,9 @@ export const notionProvider: DataProvider = {
       "Phone Number": {
         rich_text: [{ text: { content: shipment.phoneNumber || "" } }],
       },
-      "Courier Partner": { select: { name: isJaipur ? "Hand Delivery" : "DTDC" } },
+      "Courier Partner": {
+        select: { name: isJaipur ? "Hand Delivery" : shipment.courierPartner || "DTDC" },
+      },
       "Delivery Status": { select: { name: "Booked" } },
       "Created At": { date: { start: now } },
       "Last Updated": { date: { start: now } },
@@ -1735,6 +1742,10 @@ export const notionProvider: DataProvider = {
       properties["Instagram Handle"] = {
         rich_text: [{ text: { content: shipment.instagramHandle } }],
       };
+    }
+
+    if (shipment.collabCharge && shipment.collabCharge > 0) {
+      properties["Collab Charge"] = { number: shipment.collabCharge };
     }
 
     const res = await fetch(`${NOTION_API}/pages`, {
@@ -1922,6 +1933,43 @@ export const notionProvider: DataProvider = {
       const errorBody = await res.text();
       console.error(
         `Notion updateInfluencerShippingChargePaid failed for ${shipmentId}: ${res.status}`,
+        errorBody
+      );
+      throw new Error(`Notion update failed: ${res.status}`);
+    }
+  },
+
+  async updateInfluencerCollabCharge(
+    shipmentId: string,
+    amount: number
+  ): Promise<void> {
+    if (!influencerCollabChargePropertyCreated) {
+      const dbId = await getInfluencerDatabaseId();
+      await fetch(`${NOTION_API}/databases/${dbId}`, {
+        method: "PATCH",
+        headers: headers(),
+        body: JSON.stringify({
+          properties: {
+            "Collab Charge": { number: { format: "rupee" } },
+          },
+        }),
+      });
+      influencerCollabChargePropertyCreated = true;
+    }
+
+    const res = await fetch(`${NOTION_API}/pages/${shipmentId}`, {
+      method: "PATCH",
+      headers: headers(),
+      body: JSON.stringify({
+        properties: {
+          "Collab Charge": { number: amount > 0 ? amount : null },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errorBody = await res.text();
+      console.error(
+        `Notion updateInfluencerCollabCharge failed for ${shipmentId}: ${res.status}`,
         errorBody
       );
       throw new Error(`Notion update failed: ${res.status}`);

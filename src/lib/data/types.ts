@@ -160,6 +160,8 @@ export interface InfluencerShipment {
   instagramHandle: string;
   isJaipurInfluencer: boolean;
   shippingChargePaid: boolean;
+  // Money spent on the collab itself (product/payment to the influencer), ₹.
+  collabCharge: number;
 }
 
 export interface ShippingRateSlab {
@@ -284,7 +286,11 @@ export interface DataProvider {
     phoneNumber: string;
     instagramHandle?: string;
     isJaipurInfluencer?: boolean;
+    courierPartner?: string;
+    collabCharge?: number;
   }): Promise<InfluencerShipment>;
+  // Set (or clear with 0) the collab charge spent on a shipment.
+  updateInfluencerCollabCharge(shipmentId: string, amount: number): Promise<void>;
   getActiveInfluencerShipments(): Promise<InfluencerShipment[]>;
   updateInfluencerTracking(
     trackingNumber: string,

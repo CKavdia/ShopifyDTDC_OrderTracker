@@ -158,6 +158,8 @@ export function InfluencerSection() {
   const [newPhone, setNewPhone] = useState("");
   const [newInstagram, setNewInstagram] = useState("");
   const [isJaipurInfluencer, setIsJaipurInfluencer] = useState(false);
+  const [newCourier, setNewCourier] = useState("DTDC");
+  const [newCollabCharge, setNewCollabCharge] = useState("");
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{
     type: "success" | "error";
@@ -178,6 +180,9 @@ export function InfluencerSection() {
   const [editTrackingValue, setEditTrackingValue] = useState("");
   const [editCourierValue, setEditCourierValue] = useState("DTDC");
   const [savingTracking, setSavingTracking] = useState(false);
+  const [editingChargeId, setEditingChargeId] = useState<string | null>(null);
+  const [editChargeValue, setEditChargeValue] = useState("");
+  const [savingCharge, setSavingCharge] = useState(false);
 
   // Refs for auto-focus
   const labelInputRef = useRef<HTMLInputElement>(null);
@@ -259,15 +264,19 @@ export function InfluencerSection() {
           phoneNumber: newPhone,
           instagramHandle: newInstagram || undefined,
           isJaipurInfluencer,
+          courierPartner: newCourier || undefined,
+          collabCharge: newCollabCharge ? parseFloat(newCollabCharge) || undefined : undefined,
         }),
       });
       const data = await res.json();
       if (data.success) {
         const createdId = data.shipment?.id;
         setNewTracking("");
+        setNewCourier("DTDC");
         setNewLabel("");
         setNewPhone("");
         setNewInstagram("");
+        setNewCollabCharge("");
         setIsJaipurInfluencer(false);
         setShowAdd(false);
         await fetchShipments();
@@ -514,10 +523,39 @@ export function InfluencerSection() {
     }
   };
 
+  const handleSaveCollabCharge = async (shipmentId: string) => {
+    const val = parseFloat(editChargeValue);
+    setSavingCharge(true);
+    try {
+      const res = await fetch(`/api/influencer/${shipmentId}/collab-charge`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ collabCharge: isNaN(val) ? 0 : val }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEditingChargeId(null);
+        setEditChargeValue("");
+        fetchShipments();
+      } else {
+        setMessage({ type: "error", text: data.error || "Failed to save collab charge" });
+      }
+    } catch {
+      setMessage({ type: "error", text: "Failed to save collab charge" });
+    } finally {
+      setSavingCharge(false);
+    }
+  };
+
   // Filter shipments: toggle OFF = active only, toggle ON = completed only
   const filteredShipments = showCompleted
     ? shipments.filter((s) => COMPLETED_INFLUENCER_STATUSES.includes(s.deliveryStatus))
     : shipments.filter((s) => !COMPLETED_INFLUENCER_STATUSES.includes(s.deliveryStatus));
+
+  const totalCollabSpent = shipments.reduce(
+    (sum, s) => sum + (s.collabCharge || 0),
+    0
+  );
 
   if (loading) {
     return (
@@ -538,6 +576,14 @@ export function InfluencerSection() {
         <Button size="sm" onClick={handleRefresh} disabled={refreshing}>
           {refreshing ? "Refreshing..." : "Refresh All"}
         </Button>
+        {totalCollabSpent > 0 && (
+          <span className="text-sm text-zinc-400">
+            Collab Spent:{" "}
+            <span className="font-medium text-zinc-200">
+              ₹{totalCollabSpent.toLocaleString("en-IN")}
+            </span>
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <Switch
             id="show-completed-influencer"
@@ -588,18 +634,47 @@ export function InfluencerSection() {
               className="w-44"
             />
             {!isJaipurInfluencer && (
-              <Input
-                placeholder="Tracking Number (optional)"
-                value={newTracking}
-                onChange={(e) => setNewTracking(e.target.value)}
-                className="w-52"
-              />
+              <>
+                <Select
+                  value={newCourier}
+                  onValueChange={(v) => setNewCourier(v || "DTDC")}
+                >
+                  <SelectTrigger className="w-36 h-9 text-sm bg-zinc-800/60 border-zinc-600/60 text-zinc-300">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-zinc-900 border-zinc-600/60 text-zinc-300">
+                    {COURIERS.map((courier) => (
+                      <SelectItem
+                        key={courier.id}
+                        value={courier.id}
+                        className="text-xs focus:bg-zinc-800 focus:text-zinc-100"
+                      >
+                        {courier.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  placeholder={`Enter ${newCourier.toLowerCase()} tracking number (optional)`}
+                  value={newTracking}
+                  onChange={(e) => setNewTracking(e.target.value)}
+                  className="w-52"
+                />
+              </>
             )}
             <Input
               placeholder="Instagram (optional)"
               value={newInstagram}
               onChange={(e) => setNewInstagram(e.target.value)}
               className="w-44"
+            />
+            <Input
+              placeholder="Collab Charge ₹ (optional)"
+              type="number"
+              min="0"
+              value={newCollabCharge}
+              onChange={(e) => setNewCollabCharge(e.target.value)}
+              className="w-40"
             />
           </div>
           <div className="flex gap-2">
@@ -777,6 +852,79 @@ export function InfluencerSection() {
                                   </span>
                                 </div>
                               )}
+                              {/* Collab charge (₹ spent on this collab) */}
+                              <div className="flex items-center gap-1">
+                                {editingChargeId === shipment.id ? (
+                                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                    <span className="text-sm text-zinc-400">Collab ₹:</span>
+                                    <Input
+                                      type="number"
+                                      min="0"
+                                      value={editChargeValue}
+                                      onChange={(e) => setEditChargeValue(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") handleSaveCollabCharge(shipment.id);
+                                        if (e.key === "Escape") {
+                                          setEditingChargeId(null);
+                                          setEditChargeValue("");
+                                        }
+                                      }}
+                                      className="h-7 w-24 text-xs"
+                                      autoFocus
+                                    />
+                                    <Button
+                                      size="sm"
+                                      className="h-7 text-xs px-2"
+                                      disabled={savingCharge}
+                                      onClick={() => handleSaveCollabCharge(shipment.id)}
+                                    >
+                                      {savingCharge ? "..." : "Save"}
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 w-7 p-0 text-zinc-400 hover:text-zinc-300"
+                                      onClick={() => {
+                                        setEditingChargeId(null);
+                                        setEditChargeValue("");
+                                      }}
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                ) : shipment.collabCharge > 0 ? (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-sm text-zinc-400">Collab:</span>
+                                    <span className="font-medium text-zinc-200">
+                                      ₹{shipment.collabCharge.toLocaleString("en-IN")}
+                                    </span>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-5 w-5 p-0 text-zinc-400 hover:text-zinc-300"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingChargeId(shipment.id);
+                                        setEditChargeValue(String(shipment.collabCharge));
+                                      }}
+                                    >
+                                      <Pencil className="h-2.5 w-2.5" />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    className="inline-flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 transition-colors"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingChargeId(shipment.id);
+                                      setEditChargeValue("");
+                                    }}
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    Add Collab Charge
+                                  </button>
+                                )}
+                              </div>
                               {!shipment.isJaipurInfluencer && (
                                 <div className="flex items-center gap-1">
                                   {editingTrackingId === shipment.id ? (
